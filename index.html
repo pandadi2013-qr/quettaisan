@@ -1,164 +1,396 @@
+Dưới đây là bản `index.html` hoàn chỉnh đã **bỏ toàn bộ phần nạp file Excel / đẩy token** (vì dữ liệu `tscd.xlsx` và `ccdc.xlsx` đã nằm sẵn trên GitHub), đồng thời làm mới theo phong cách **3D Glassmorphism / Dark Cyber-Studio** có chiều sâu, nút bấm nổi 3D, thẻ thống kê nhanh (Tổng kho / Đã quét / Khớp / Chưa rõ) và khung camera nằm ngay phía trên kèm tia laser quét, hiệu ứng nháy xanh và tiếng bíp.
+
+Anh chỉ cần chép đè toàn bộ code này vào `index.html` trên nhánh `main` của repo `quottaisan` rồi **Commit changes**.
+
+```html
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>HTV Kiểm Kê — Dùng Chung GitHub</title>
+  <title>HTV Kiểm Kê Tài Sản — 3D Scanner</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
-    :root { --primary: #007aff; --ok: #34c759; --danger: #ff3b30; --bg: #f2f2f7; }
-    * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); margin: 0; padding: 12px; color: #111; }
-    .wrap { max-width: 940px; margin: auto; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.06); }
-    h2 { margin: 0 0 12px; font-size: 19px; color: var(--primary); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12px; }
-    .card { border: 1px solid #e5e5ea; border-radius: 12px; padding: 10px; background: #fafafa; font-size: 13px; }
-    .card small { color: #555; display: block; margin-top: 4px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    input, button { padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 14px; }
-    button { background: var(--primary); color: #fff; border: none; font-weight: 700; cursor: pointer; }
-    button.sec { background: #e5e5ea; color: #111; }
-    button.ok { background: var(--ok); }
-    button.warn { background: var(--danger); }
-    details { border: 1px dashed #c7c7cc; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; background: #fcfcfd; }
-    summary { font-weight: 700; font-size: 13px; cursor: pointer; color: #333; }
-    #status { padding: 10px 12px; border-radius: 10px; background: #eef5ff; color: #0b4f9c; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+    :root {
+      --bg-1: #070b14;
+      --bg-2: #0f172a;
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --blue-d: #0284c7;
+      --green: #34d399;
+      --green-d: #059669;
+      --red: #fb7185;
+      --red-d: #be123c;
+      --amber: #fbbf24;
+    }
 
-    /* Khung camera nằm cao hơn trên màn hình điện thoại */
-    #camBox {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 14px 12px 36px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.22), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(52, 211, 153, 0.18), transparent 34%),
+        radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.20), transparent 40%),
+        linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 100%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    /* Các khối cầu 3D mờ phía sau tạo chiều sâu */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(50px);
+      opacity: 0.35;
+      pointer-events: none;
+      z-index: 0;
+      animation: floatOrb 9s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 220px; height: 220px; background: #0ea5e9; top: -60px; left: -60px; }
+    .orb-2 { width: 200px; height: 200px; background: #10b981; bottom: -50px; right: -50px; animation-delay: -3s; }
+    @keyframes floatOrb {
+      from { transform: translate(0, 0) scale(1); }
+      to { transform: translate(22px, 18px) scale(1.08); }
+    }
+
+    .app {
       position: relative;
-      display: none;
-      margin-top: -6px;
-      margin-bottom: 12px;
-      scroll-margin-top: 12px;
+      z-index: 1;
+      max-width: 960px;
+      margin: auto;
+      perspective: 1200px;
+    }
+
+    /* Thẻ tiêu đề 3D */
+    .hero {
+      background: linear-gradient(145deg, rgba(255,255,255,0.11), rgba(255,255,255,0.03));
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      padding: 18px 18px 16px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transform-style: preserve-3d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hero-title { display: flex; align-items: center; gap: 12px; }
+    .logo-3d {
+      width: 46px; height: 46px;
       border-radius: 14px;
-      overflow: hidden;
-      background: #000;
+      background: linear-gradient(135deg, #38bdf8, #2563eb 65%, #10b981);
+      display: grid; place-items: center;
+      font-weight: 900; font-size: 15px; letter-spacing: 0.5px; color: #fff;
+      box-shadow: 0 10px 20px rgba(14, 165, 233, 0.35), inset 0 2px 3px rgba(255,255,255,0.45);
+      transform: rotate(-6deg);
     }
-    .cam-card {
+    .hero h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+    .hero p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .badge-sync {
+      font-size: 11px; font-weight: 700;
+      padding: 6px 10px; border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: #6ee7b7;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 10px #34d399;
+      animation: pulseDot 1.6s infinite;
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.65; }
+    }
+
+    /* Hàng thẻ thống kê 3D */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card {
+      background: linear-gradient(155deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02));
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.16);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .stat-card:hover { transform: translateY(-3px); border-color: rgba(56,189,248,0.45); }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+    .stat-val.blue { color: var(--blue); }
+    .stat-val.green { color: var(--green); }
+    .stat-val.amber { color: var(--amber); }
+
+    /* Panel chính */
+    .panel {
+      background: linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,255,255,0.025));
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      padding: 14px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 20px 44px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+
+    /* Nút bấm nổi 3D */
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+    .btn3d {
+      border: none;
+      border-radius: 13px;
+      padding: 12px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
       position: relative;
-      width: 100%;
-      max-height: 54vh;
+      user-select: none;
+    }
+    .btn3d:active { transform: translateY(3px); }
+    .btn-cam {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      box-shadow: 0 5px 0 #0369a1, 0 10px 22px rgba(14,165,233,0.38);
+    }
+    .btn-cam:active { box-shadow: 0 2px 0 #0369a1, 0 4px 10px rgba(14,165,233,0.28); }
+    .btn-cam.on {
+      background: linear-gradient(180deg, #f43f5e, #be123c);
+      box-shadow: 0 5px 0 #881337, 0 10px 22px rgba(244,63,94,0.38);
+    }
+    .btn-ok {
+      background: linear-gradient(180deg, #34d399, #059669);
+      box-shadow: 0 5px 0 #047857, 0 10px 20px rgba(16,185,129,0.32);
+    }
+    .btn-ok:active { box-shadow: 0 2px 0 #047857; }
+    .btn-sec {
+      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.07));
+      border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 5px 0 rgba(0,0,0,0.38), 0 8px 18px rgba(0,0,0,0.25);
+    }
+    .btn-sec:active { box-shadow: 0 2px 0 rgba(0,0,0,0.38); }
+    .btn-warn {
+      background: linear-gradient(180deg, #fb7185, #be123c);
+      box-shadow: 0 5px 0 #881337, 0 8px 18px rgba(190,18,60,0.28);
+    }
+    .btn-warn:active { box-shadow: 0 2px 0 #881337; }
+
+    /* Khung camera nằm ngay phía trên, gọn trong tầm mắt iPhone */
+    #camBox {
+      display: none;
+      margin: 4px 0 14px;
+      scroll-margin-top: 10px;
+      border-radius: 18px;
       overflow: hidden;
       background: #000;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      box-shadow: 0 0 28px rgba(56,189,248,0.25), 0 14px 30px rgba(0,0,0,0.5);
     }
-    video {
-      width: 100%;
-      height: 54vh;
-      max-height: 320px;
-      display: block;
-      object-fit: cover;
+    .cam-card { position: relative; width: 100%; max-height: 52vh; overflow: hidden; }
+    video { width: 100%; height: 52vh; max-height: 310px; display: block; object-fit: cover; }
+    .scan-overlay {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; align-items: flex-start; justify-content: center;
+      padding-top: 18px;
+      background: radial-gradient(circle, transparent 42%, rgba(0,0,0,0.45) 100%);
     }
-    .scan-overlay { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px; background: radial-gradient(circle, transparent 42%, rgba(0,0,0,.38) 100%); }
-    .scan-frame { position: relative; width: min(64vw, 220px); height: min(64vw, 220px); border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,.24); animation: focusPulse 1.8s ease-in-out infinite; }
-    .corner { position: absolute; width: 26px; height: 26px; border-color: #34c759; border-style: solid; }
-    .tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 12px; }
-    .tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 12px; }
-    .bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-bottom-left-radius: 12px; }
-    .br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-bottom-right-radius: 12px; }
-    .laser { position: absolute; left: 6%; right: 6%; height: 3px; background: linear-gradient(90deg, transparent, #34c759 25%, #b8ffcf 50%, #34c759 75%, transparent); box-shadow: 0 0 14px #34c759, 0 0 28px rgba(52,199,89,.85); animation: sweepBeam 2.1s ease-in-out infinite alternate; }
-    .scan-flash { position: absolute; inset: 0; background: rgba(52,199,89,.35); opacity: 0; transition: opacity .18s ease; pointer-events: none; }
+    .scan-frame {
+      position: relative;
+      width: min(62vw, 215px); height: min(62vw, 215px);
+      border-radius: 18px;
+      box-shadow: 0 0 0 999px rgba(0,0,0,0.28);
+      animation: focusPulse 1.8s ease-in-out infinite;
+    }
+    .corner { position: absolute; width: 26px; height: 26px; border-color: #34d399; border-style: solid; filter: drop-shadow(0 0 6px #34d399); }
+    .tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 14px; }
+    .tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 14px; }
+    .bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-bottom-left-radius: 14px; }
+    .br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-bottom-right-radius: 14px; }
+    .laser {
+      position: absolute; left: 6%; right: 6%; height: 3px;
+      background: linear-gradient(90deg, transparent, #34d399 20%, #d1fae5 50%, #34d399 80%, transparent);
+      box-shadow: 0 0 14px #34d399, 0 0 28px rgba(52,211,153,0.9);
+      animation: sweepBeam 2s ease-in-out infinite alternate;
+    }
+    .scan-flash { position: absolute; inset: 0; background: rgba(52,211,153,0.38); opacity: 0; transition: opacity 0.18s ease; pointer-events: none; }
     .scan-flash.on { opacity: 1; }
     @keyframes sweepBeam { 0% { top: 8%; } 100% { top: 90%; } }
     @keyframes focusPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
 
-    .tbl-wrap { overflow-x: auto; }
+    /* Nhập tay & vị trí */
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    input[type="text"], .field {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 14px;
+      color: #fff;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .field:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(56,189,248,0.22); }
+    .field::placeholder { color: #64748b; }
+
+    /* Thanh trạng thái */
+    #status {
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: rgba(14, 165, 233, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #bae6fd;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    /* Bảng dữ liệu */
+    .tbl-wrap {
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: rgba(7, 11, 20, 0.55);
+    }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { border: 1px solid #e5e5ea; padding: 6px 8px; text-align: left; white-space: nowrap; }
-    th { background: #f5f7fa; position: sticky; top: 0; }
-    .hit { color: #137333; font-weight: 700; }
-    .miss { color: var(--danger); font-weight: 700; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: left; white-space: nowrap; }
+    th {
+      background: rgba(255,255,255,0.06);
+      color: #cbd5e1;
+      font-weight: 700;
+      position: sticky; top: 0;
+    }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
+    .hit { color: #34d399; font-weight: 800; }
+    .miss { color: #fb7185; font-weight: 800; }
+    .empty-row td { text-align: center; color: var(--muted); padding: 20px; }
   </style>
 </head>
 <body>
-<div class="wrap">
-  <h2>HTV KIỂM KÊ TSCD &amp; CCDC (DÙNG CHUNG KHO)</h2>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
 
-  <div class="grid">
-    <div class="card">
-      <b>1. File TSCD (.xlsx)</b>
-      <input type="file" accept=".xlsx,.xls" onchange="loadExcel(this.files[0],'TSCD')">
-      <small id="infoTscd">Chờ tải kho chung...</small>
-    </div>
-    <div class="card">
-      <b>2. File CCDC (.xlsx)</b>
-      <input type="file" accept=".xlsx,.xls" onchange="loadExcel(this.files[0],'CCDC')">
-      <small id="infoCcdc">Chờ tải kho chung...</small>
-    </div>
-    <div class="card">
-      <b>3. File scan cũ (nối tiếp)</b>
-      <input type="file" accept=".xlsx,.xls" onchange="loadScanFile(this.files[0])">
-      <small id="infoScan">Tự lưu máy: 0 dòng</small>
-    </div>
-  </div>
-
-  <details>
-    <summary>Chia sẻ danh mục cho mọi người vào sau (nạp 1 lần)</summary>
-    <div class="row" style="margin-top:10px">
-      <input id="ghOwner" value="pandadi2013-qr" placeholder="Owner" style="width:150px">
-      <input id="ghRepo" value="quottaisan" placeholder="Repo" style="width:130px">
-      <input id="ghToken" type="password" placeholder="GitHub Token (Contents: Read & Write)" style="flex:1;min-width:200px">
-      <button class="ok" onclick="publishCatalogToGithub()">Đẩy kho lên GitHub</button>
-      <button class="sec" onclick="downloadJsonCaches()">Tải 2 file JSON</button>
-    </div>
-  </details>
-
-  <div class="row">
-    <button id="btnCam" onclick="toggleCam()">Bật Camera QR/Barcode</button>
-    <button class="sec" id="btnBeep" onclick="toggleBeep()">Tiếng bíp: BẬT</button>
-    <button class="sec" onclick="document.getElementById('imgPick').click()">Chụp / Chọn ảnh mã</button>
-    <input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
-    <button class="ok" onclick="exportXlsx()">Xuất .xlsx theo mẫu</button>
-    <button class="warn" onclick="clearScan()">Xoá ds quét</button>
-  </div>
-
-  <div id="camBox">
-    <div class="cam-card">
-      <video id="video" playsinline webkit-playsinline autoplay muted></video>
-      <div class="scan-overlay">
-        <div class="scan-frame">
-          <span class="corner tl"></span><span class="corner tr"></span>
-          <span class="corner bl"></span><span class="corner br"></span>
-          <div class="laser"></div>
+  <div class="app">
+    <div class="hero">
+      <div class="hero-title">
+        <div class="logo-3d">HTV</div>
+        <div>
+          <h1>KIỂM KÊ TÀI SẢN 3D</h1>
+          <p>Trung tâm Phát hình Tư liệu · Đồng bộ TSCD &amp; CCDC</p>
         </div>
       </div>
-      <div class="scan-flash" id="scanFlash"></div>
+      <div class="badge-sync"><span class="dot"></span><span id="repoBadge">Đang kết nối kho...</span></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Kho đối chiếu</div>
+        <div class="stat-val blue" id="statCatalog">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Đã quét</div>
+        <div class="stat-val" id="statTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Đã tìm thấy</div>
+        <div class="stat-val green" id="statHit">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Chưa rõ</div>
+        <div class="stat-val amber" id="statMiss">0</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="actions">
+        <button class="btn3d btn-cam" id="btnCam" onclick="toggleCam()">📷 Quét QR/Barcode</button>
+        <button class="btn3d btn-sec" id="btnBeep" onclick="toggleBeep()">🔊 Bíp: BẬT</button>
+        <button class="btn3d btn-sec" onclick="document.getElementById('imgPick').click()">🖼️ Chụp ảnh mã</button>
+        <input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
+        <button class="btn3d btn-ok" onclick="exportXlsx()">📥 Xuất .xlsx</button>
+        <button class="btn3d btn-warn" onclick="clearScan()">🗑️ Xoá ds</button>
+      </div>
+
+      <div id="camBox">
+        <div class="cam-card">
+          <video id="video" playsinline webkit-playsinline autoplay muted></video>
+          <div class="scan-overlay">
+            <div class="scan-frame">
+              <span class="corner tl"></span><span class="corner tr"></span>
+              <span class="corner bl"></span><span class="corner br"></span>
+              <div class="laser"></div>
+            </div>
+          </div>
+          <div class="scan-flash" id="scanFlash"></div>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <input class="field" id="codeInput" placeholder="Nhập / dán Số hiệu hoặc Serial..." style="flex:1;min-width:185px" onkeydown="if(event.key==='Enter') addScan(this.value,'Nhập tay')">
+        <input class="field" id="locInput" value="Kho TT" placeholder="Vị trí" style="width:125px">
+        <button class="btn3d btn-sec" onclick="addScan(document.getElementById('codeInput').value,'Nhập tay')">＋ Thêm</button>
+      </div>
+
+      <div id="status">Đang tải danh mục TSCD &amp; CCDC từ GitHub...</div>
+      <canvas id="cvs" style="display:none"></canvas>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>STT</th><th>Số hiệu</th><th>Loại tài sản</th><th>Tên tài sản</th><th>Phòng</th>
+              <th>Người QL</th><th>Vị trí hiện tại</th><th>Kết quả</th><th>Nguồn</th><th>Lúc quét</th><th>Số lần quét</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
-
-  <div class="row">
-    <input id="codeInput" placeholder="Nhập/dán Số hiệu hoặc Serial..." style="flex:1;min-width:190px" onkeydown="if(event.key==='Enter') addScan(this.value,'Nhập tay')">
-    <input id="locInput" value="Kho TT" placeholder="Vị trí hiện tại" style="width:140px">
-    <button class="sec" onclick="addScan(document.getElementById('codeInput').value,'Nhập tay')">Thêm</button>
-  </div>
-
-  <div id="status">Đang tải danh mục dùng chung từ GitHub...</div>
-  <canvas id="cvs" style="display:none"></canvas>
-
-  <div class="tbl-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>STT</th><th>Số hiệu</th><th>Loại tài sản</th><th>Tên tài sản</th><th>Phòng</th>
-          <th>Người QL</th><th>Vị trí hiện tại</th><th>Kết quả</th><th>Nguồn</th><th>Lúc quét</th><th>Số lần quét</th>
-        </tr>
-      </thead>
-      <tbody id="tbody"></tbody>
-    </table>
-  </div>
-</div>
 
 <script>
 const SCAN_KEY = "htv_gh_scan_v3";
 const BEEP_KEY = "htv_gh_beep_v1";
-const TOKEN_KEY = "htv_gh_pat_v1";
 const DB_NAME = "htv_catalog_shared_db";
 const STORE_NAME = "catalog";
 
 const db = new Map();
-const sharedCache = { TSCD: [], CCDC: [] };
 let scanRows = [];
 let beepEnabled = localStorage.getItem(BEEP_KEY) !== "0";
 let audioCtx = null;
@@ -167,10 +399,17 @@ let stream = null, scanning = false, loopTimer = null, detector = null, lastNorm
 const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 const setStatus = msg => { document.getElementById("status").textContent = msg; };
 
-const tokenInput = document.getElementById("ghToken");
-tokenInput.value = localStorage.getItem(TOKEN_KEY) || "";
+function updateStats() {
+  const hits = scanRows.filter(r => r.status === "Đã tìm thấy").length;
+  document.getElementById("statCatalog").textContent = db.size;
+  document.getElementById("statTotal").textContent = scanRows.length;
+  document.getElementById("statHit").textContent = hits;
+  document.getElementById("statMiss").textContent = scanRows.length - hits;
+}
 
-function updateBeepBtn() { document.getElementById("btnBeep").textContent = `Tiếng bíp: ${beepEnabled ? "BẬT" : "TẮT"}`; }
+function updateBeepBtn() {
+  document.getElementById("btnBeep").textContent = beepEnabled ? "🔊 Bíp: BẬT" : "🔇 Bíp: TẮT";
+}
 function toggleBeep() {
   beepEnabled = !beepEnabled;
   localStorage.setItem(BEEP_KEY, beepEnabled ? "1" : "0");
@@ -185,12 +424,12 @@ function playBeep(found = true) {
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = "sine";
-    osc.frequency.value = found ? 1240 : 520;
+    osc.frequency.value = found ? 1280 : 480;
     gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (found ? 0.16 : 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.24, audioCtx.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (found ? 0.16 : 0.26));
     osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + (found ? 0.17 : 0.26));
+    osc.start(); osc.stop(audioCtx.currentTime + (found ? 0.17 : 0.27));
   } catch (_) {}
 }
 function triggerFlash() {
@@ -220,21 +459,20 @@ async function loadLocalCache() {
       r.onsuccess = () => res(r.result);
       r.onerror = () => res(null);
     });
-    if (Array.isArray(items) && items.length) applyItems(kind, items, "Cache máy");
+    if (Array.isArray(items) && items.length) applyItems(kind, items);
   }
 }
 
-function applyItems(kind, items, label) {
-  sharedCache[kind] = items;
+function applyItems(kind, items) {
   items.forEach(item => {
     db.set(norm(item.code), item);
     if (item.serial) db.set(norm(item.serial), item);
   });
-  document.getElementById(kind === "TSCD" ? "infoTscd" : "infoCcdc").textContent = `${label}: ${items.length} mục`;
   rematchAll();
+  updateStats();
 }
 
-function parseExcelBuffer(buf, kind, label) {
+function parseExcelBuffer(buf, kind) {
   const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
   const sheetName = kind === "TSCD"
     ? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
@@ -255,91 +493,20 @@ function parseExcelBuffer(buf, kind, label) {
       items.push({ code: code || serial, serial, type: "CCDC", name: String(data[i][4]||"").trim() + (serial ? ` (S/N: ${serial})` : ""), dept: String(data[i][16]||"").trim(), owner: String(data[i][17]||"").trim(), loc: String(data[i][18]||"").trim() });
     }
   }
-  applyItems(kind, items, label);
+  applyItems(kind, items);
   saveLocalCache(kind, items).catch(() => {});
-}
-
-function loadExcel(file, kind) {
-  if (!file) return;
-  const fr = new FileReader();
-  fr.onload = e => {
-    parseExcelBuffer(e.target.result, kind, "Đã nạp");
-    setStatus(`Đã nạp ${kind}. Bấm "Đẩy kho lên GitHub" để người khác dùng chung.`);
-  };
-  fr.readAsArrayBuffer(file);
-}
-
-function toBase64Utf8(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
-}
-
-async function putGithubFile(owner, repo, token, path, contentStr, message) {
-  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
-  let sha = "";
-  const headRes = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (headRes.ok) { const info = await headRes.json(); sha = info.sha || ""; }
-  const putRes = await fetch(url, {
-    method: "PUT",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ message, content: toBase64Utf8(contentStr), ...(sha ? { sha } : {}) })
-  });
-  if (!putRes.ok) throw new Error(`${path}: HTTP ${putRes.status}`);
-}
-
-async function publishCatalogToGithub() {
-  const owner = document.getElementById("ghOwner").value.trim();
-  const repo = document.getElementById("ghRepo").value.trim();
-  const token = tokenInput.value.trim();
-  if (!owner || !repo || !token) return alert("Cần nhập Owner, Repo và GitHub Token.");
-  if (!sharedCache.TSCD.length && !sharedCache.CCDC.length) return alert("Chưa có dữ liệu TSCD/CCDC để đẩy.");
-  localStorage.setItem(TOKEN_KEY, token);
-  setStatus("Đang đẩy tscd_cache.json và ccdc_cache.json lên GitHub...");
-  try {
-    if (sharedCache.TSCD.length) await putGithubFile(owner, repo, token, "tscd_cache.json", JSON.stringify(sharedCache.TSCD), "Update TSCD cache");
-    if (sharedCache.CCDC.length) await putGithubFile(owner, repo, token, "ccdc_cache.json", JSON.stringify(sharedCache.CCDC), "Update CCDC cache");
-    setStatus("Đã đẩy kho chung lên GitHub! Mọi người vào sau sẽ tự có sẵn.");
-  } catch (e) {
-    setStatus("Lỗi đẩy GitHub: " + e.message);
-  }
-}
-
-function downloadJsonCaches() {
-  for (const [kind, fname] of [["TSCD", "tscd_cache.json"], ["CCDC", "ccdc_cache.json"]]) {
-    const blob = new Blob([JSON.stringify(sharedCache[kind] || [])], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = fname; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-  }
 }
 
 function saveScanLocal() {
   try { localStorage.setItem(SCAN_KEY, JSON.stringify(scanRows)); } catch (_) {}
-  document.getElementById("infoScan").textContent = `Tự lưu máy: ${scanRows.length} dòng`;
 }
 function loadScanLocal() {
-  try { const raw = JSON.parse(localStorage.getItem(SCAN_KEY) || "[]"); if (Array.isArray(raw)) scanRows = raw; } catch (_) { scanRows = []; }
-  render(); saveScanLocal();
-}
-
-function loadScanFile(file) {
-  if (!file) return;
-  const fr = new FileReader();
-  fr.onload = e => {
-    const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-    const name = wb.Sheets["Đã kiểm kê"] ? "Đã kiểm kê" : wb.SheetNames[0];
-    const data = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" });
-    scanRows = [];
-    for (let i = 1; i < data.length; i++) {
-      const code = String(data[i][1] || "").trim();
-      if (!code) continue;
-      scanRows.push({ code, type: String(data[i][2]||"CHƯA RÕ"), name: String(data[i][3]||""), dept: String(data[i][4]||""), owner: String(data[i][5]||""), loc: String(data[i][6]||""), status: String(data[i][7]||"Không tìm thấy"), source: String(data[i][8]||"File cũ"), scannedAt: String(data[i][9]||""), count: Number(data[i][10]||1) });
-    }
-    rematchAll(); setStatus(`Đã nạp ${scanRows.length} dòng từ ${name}.`);
-  };
-  fr.readAsArrayBuffer(file);
+  try {
+    const raw = JSON.parse(localStorage.getItem(SCAN_KEY) || "[]");
+    if (Array.isArray(raw)) scanRows = raw;
+  } catch (_) { scanRows = []; }
+  render();
+  updateStats();
 }
 
 function rematchAll() {
@@ -347,7 +514,8 @@ function rematchAll() {
     const hit = db.get(norm(r.code));
     if (hit) { r.type = hit.type; r.name = hit.name; r.dept = hit.dept; r.owner = hit.owner; r.status = "Đã tìm thấy"; }
   });
-  saveScanLocal(); render();
+  saveScanLocal();
+  render();
 }
 
 function addScan(raw, source) {
@@ -369,18 +537,29 @@ function addScan(raw, source) {
     scanRows.push(item);
   }
   document.getElementById("codeInput").value = "";
-  saveScanLocal(); render(); triggerFlash(); playBeep(Boolean(hit));
+  saveScanLocal(); render(); updateStats(); triggerFlash(); playBeep(Boolean(hit));
   setStatus(`${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"}`);
 }
 
 function render() {
-  document.getElementById("tbody").innerHTML = scanRows.map((r, i) => `
-    <tr><td>${i+1}</td><td>${r.code}</td><td>${r.type}</td><td>${r.name}</td><td>${r.dept}</td><td>${r.owner}</td><td>${r.loc}</td><td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${r.status}</td><td>${r.source}</td><td>${r.scannedAt}</td><td>${r.count}</td></tr>`).join("");
+  const tbody = document.getElementById("tbody");
+  if (!scanRows.length) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="11">Chưa có thiết bị nào được quét.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = scanRows.map((r, i) => `
+    <tr>
+      <td>${i+1}</td><td><b>${r.code}</b></td><td>${r.type}</td><td>${r.name}</td>
+      <td>${r.dept}</td><td>${r.owner}</td><td>${r.loc}</td>
+      <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${r.status}</td>
+      <td>${r.source}</td><td>${r.scannedAt}</td><td>${r.count}</td>
+    </tr>`).join("");
 }
 
 function clearScan() {
   if (!confirm("Xoá danh sách quét trên máy?")) return;
-  scanRows = []; saveScanLocal(); render(); setStatus("Đã xoá danh sách quét.");
+  scanRows = []; saveScanLocal(); render(); updateStats();
+  setStatus("Đã xoá danh sách quét.");
 }
 
 async function toggleCam() {
@@ -388,6 +567,7 @@ async function toggleCam() {
   if (beepEnabled && !audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
   const video = document.getElementById("video");
   const camBox = document.getElementById("camBox");
+  const btn = document.getElementById("btnCam");
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
     video.srcObject = stream;
@@ -395,11 +575,12 @@ async function toggleCam() {
     camBox.scrollIntoView({ behavior: "smooth", block: "start" });
     await video.play();
     scanning = true;
-    document.getElementById("btnCam").textContent = "Tắt Camera";
-    setStatus("Đang bắt nét & quét QR/Barcode...");
+    btn.classList.add("on");
+    btn.textContent = "⏹️ Tắt Camera";
+    setStatus("Đang bắt nét & quét QR / Barcode...");
     if ("BarcodeDetector" in window) { try { detector = new BarcodeDetector({ formats: ["qr_code","code_128","code_39","ean_13","ean_8","upc_a","data_matrix"] }); } catch (_) { detector = null; } }
     scanLoop();
-  } catch (e) { setStatus(`Camera lỗi (${e.name}) — dùng Chụp / Chọn ảnh mã hoặc Nhập tay.`); }
+  } catch (e) { setStatus(`Camera lỗi (${e.name}) — dùng Chụp ảnh mã hoặc Nhập tay.`); }
 }
 
 async function scanLoop() {
@@ -422,7 +603,9 @@ function stopCam() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   const video = document.getElementById("video"); video.srcObject = null;
   document.getElementById("camBox").style.display = "none";
-  document.getElementById("btnCam").textContent = "Bật Camera QR/Barcode";
+  const btn = document.getElementById("btnCam");
+  btn.classList.remove("on");
+  btn.textContent = "📷 Quét QR/Barcode";
 }
 
 function decodeImg(input) {
@@ -459,12 +642,14 @@ async function initSharedCatalog() {
   for (const [kind, jsonName, xlsxName] of [["TSCD","tscd_cache.json","tscd.xlsx"],["CCDC","ccdc_cache.json","ccdc.xlsx"]]) {
     try {
       const rJson = await fetch(`./${jsonName}`, { cache: "no-store" });
-      if (rJson.ok) { const arr = await rJson.json(); if (Array.isArray(arr) && arr.length) { applyItems(kind, arr, "Kho chung"); loadedRepo++; continue; } }
+      if (rJson.ok) { const arr = await rJson.json(); if (Array.isArray(arr) && arr.length) { applyItems(kind, arr); loadedRepo++; continue; } }
       const rXlsx = await fetch(`./${xlsxName}`, { cache: "no-store" });
-      if (rXlsx.ok) { parseExcelBuffer(await rXlsx.arrayBuffer(), kind, "Repo Excel"); loadedRepo++; }
+      if (rXlsx.ok) { parseExcelBuffer(await rXlsx.arrayBuffer(), kind); loadedRepo++; }
     } catch (_) {}
   }
-  setStatus(db.size ? `Sẵn sàng — kho đối chiếu: ${db.size} mã${loadedRepo ? " (đồng bộ từ repo)" : ""}.` : "Chưa có kho chung — chọn TSCD/CCDC rồi đẩy lên GitHub.");
+  updateStats();
+  document.getElementById("repoBadge").textContent = loadedRepo ? "Đã đồng bộ GitHub" : (db.size ? "Đang dùng cache máy" : "Chưa có dữ liệu");
+  setStatus(db.size ? `Sẵn sàng — kho đối chiếu: ${db.size} mã.` : "Không tìm thấy tscd.xlsx / ccdc.xlsx trên repo.");
 }
 
 updateBeepBtn();
@@ -473,3 +658,4 @@ initSharedCatalog();
 </script>
 </body>
 </html>
+```
