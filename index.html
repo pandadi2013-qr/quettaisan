@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>HTV Kiểm Kê — GitHub</title>
+  <title>HTV Kiểm Kê — Dùng Chung GitHub</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -11,20 +11,36 @@
     :root { --primary: #007aff; --ok: #34c759; --danger: #ff3b30; --bg: #f2f2f7; }
     * { box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); margin: 0; padding: 12px; color: #111; }
-    .wrap { max-width: 900px; margin: auto; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.06); }
+    .wrap { max-width: 940px; margin: auto; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.06); }
     h2 { margin: 0 0 12px; font-size: 19px; color: var(--primary); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12px; }
     .card { border: 1px solid #e5e5ea; border-radius: 12px; padding: 10px; background: #fafafa; font-size: 13px; }
-    .card small { color: #666; display: block; margin-top: 4px; }
+    .card small { color: #555; display: block; margin-top: 4px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    input, button { padding: 11px 12px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 14px; }
+    input, button { padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 14px; }
     button { background: var(--primary); color: #fff; border: none; font-weight: 700; cursor: pointer; }
     button.sec { background: #e5e5ea; color: #111; }
     button.ok { background: var(--ok); }
     button.warn { background: var(--danger); }
+    details { border: 1px dashed #c7c7cc; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; background: #fcfcfd; }
+    summary { font-weight: 700; font-size: 13px; cursor: pointer; color: #333; }
     #status { padding: 10px 12px; border-radius: 10px; background: #eef5ff; color: #0b4f9c; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
-    #camBox { position: relative; display: none; margin-bottom: 10px; border-radius: 12px; overflow: hidden; background: #000; }
-    video { width: 100%; max-height: 320px; display: block; object-fit: cover; }
+
+    #camBox { position: relative; display: none; margin-bottom: 10px; border-radius: 14px; overflow: hidden; background: #000; }
+    video { width: 100%; max-height: 340px; display: block; object-fit: cover; }
+    .scan-overlay { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, transparent 42%, rgba(0,0,0,.45) 100%); }
+    .scan-frame { position: relative; width: min(72vw, 270px); height: min(72vw, 270px); border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); animation: focusPulse 1.8s ease-in-out infinite; }
+    .corner { position: absolute; width: 28px; height: 28px; border-color: #34c759; border-style: solid; }
+    .tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 12px; }
+    .tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 12px; }
+    .bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-bottom-left-radius: 12px; }
+    .br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-bottom-right-radius: 12px; }
+    .laser { position: absolute; left: 6%; right: 6%; height: 3px; background: linear-gradient(90deg, transparent, #34c759 25%, #b8ffcf 50%, #34c759 75%, transparent); box-shadow: 0 0 14px #34c759, 0 0 28px rgba(52,199,89,.85); animation: sweepBeam 2.1s ease-in-out infinite alternate; }
+    .scan-flash { position: absolute; inset: 0; background: rgba(52,199,89,.35); opacity: 0; transition: opacity .18s ease; }
+    .scan-flash.on { opacity: 1; }
+    @keyframes sweepBeam { 0% { top: 8%; } 100% { top: 90%; } }
+    @keyframes focusPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+
     .tbl-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { border: 1px solid #e5e5ea; padding: 6px 8px; text-align: left; white-space: nowrap; }
@@ -35,18 +51,18 @@
 </head>
 <body>
 <div class="wrap">
-  <h2>HTV KIỂM KÊ TSCD &amp; CCDC (100% GITHUB)</h2>
+  <h2>HTV KIỂM KÊ TSCD &amp; CCDC (DÙNG CHUNG KHO)</h2>
 
   <div class="grid">
     <div class="card">
       <b>1. File TSCD (.xlsx)</b>
       <input type="file" accept=".xlsx,.xls" onchange="loadExcel(this.files[0],'TSCD')">
-      <small id="infoTscd">Chưa nạp</small>
+      <small id="infoTscd">Chờ tải kho chung...</small>
     </div>
     <div class="card">
       <b>2. File CCDC (.xlsx)</b>
       <input type="file" accept=".xlsx,.xls" onchange="loadExcel(this.files[0],'CCDC')">
-      <small id="infoCcdc">Chưa nạp</small>
+      <small id="infoCcdc">Chờ tải kho chung...</small>
     </div>
     <div class="card">
       <b>3. File scan cũ (nối tiếp)</b>
@@ -55,12 +71,24 @@
     </div>
   </div>
 
+  <details>
+    <summary>Chia sẻ danh mục cho mọi người vào sau (nạp 1 lần)</summary>
+    <div class="row" style="margin-top:10px">
+      <input id="ghOwner" value="pandadi2013-qr" placeholder="Owner" style="width:150px">
+      <input id="ghRepo" value="quottaisan" placeholder="Repo" style="width:130px">
+      <input id="ghToken" type="password" placeholder="GitHub Token (Contents: Read & Write)" style="flex:1;min-width:200px">
+      <button class="ok" onclick="publishCatalogToGithub()">Đẩy kho lên GitHub</button>
+      <button class="sec" onclick="downloadJsonCaches()">Tải 2 file JSON</button>
+    </div>
+  </details>
+
   <div class="row">
     <button id="btnCam" onclick="toggleCam()">Bật Camera QR/Barcode</button>
+    <button class="sec" id="btnBeep" onclick="toggleBeep()">Tiếng bíp: BẬT</button>
     <button class="sec" onclick="document.getElementById('imgPick').click()">Chụp / Chọn ảnh mã</button>
     <input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
     <button class="ok" onclick="exportXlsx()">Xuất .xlsx theo mẫu</button>
-    <button class="warn" onclick="clearScan()">Xoá danh sách quét</button>
+    <button class="warn" onclick="clearScan()">Xoá ds quét</button>
   </div>
 
   <div class="row">
@@ -69,10 +97,18 @@
     <button class="sec" onclick="addScan(document.getElementById('codeInput').value,'Nhập tay')">Thêm</button>
   </div>
 
-  <div id="status">Đang thử tự nạp tscd.xlsx / ccdc.xlsx trên repo (nếu có)...</div>
+  <div id="status">Đang tải danh mục dùng chung từ GitHub...</div>
 
   <div id="camBox">
     <video id="video" playsinline webkit-playsinline autoplay muted></video>
+    <div class="scan-overlay">
+      <div class="scan-frame">
+        <span class="corner tl"></span><span class="corner tr"></span>
+        <span class="corner bl"></span><span class="corner br"></span>
+        <div class="laser"></div>
+      </div>
+    </div>
+    <div class="scan-flash" id="scanFlash"></div>
   </div>
   <canvas id="cvs" style="display:none"></canvas>
 
@@ -90,79 +126,180 @@
 </div>
 
 <script>
-const STORAGE_KEY = "htv_gh_scan_v1";
+const SCAN_KEY = "htv_gh_scan_v3";
+const BEEP_KEY = "htv_gh_beep_v1";
+const TOKEN_KEY = "htv_gh_pat_v1";
+const DB_NAME = "htv_catalog_shared_db";
+const STORE_NAME = "catalog";
+
 const db = new Map();
+const sharedCache = { TSCD: [], CCDC: [] };
 let scanRows = [];
+let beepEnabled = localStorage.getItem(BEEP_KEY) !== "0";
+let audioCtx = null;
 let stream = null, scanning = false, loopTimer = null, detector = null, lastNorm = "", lastTs = 0;
 
 const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 const setStatus = msg => { document.getElementById("status").textContent = msg; };
 
-function saveLocal() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(scanRows)); } catch (_) {}
-  document.getElementById("infoScan").textContent = `Tự lưu máy: ${scanRows.length} dòng`;
-}
+const tokenInput = document.getElementById("ghToken");
+tokenInput.value = localStorage.getItem(TOKEN_KEY) || "";
 
-function loadLocal() {
+function updateBeepBtn() { document.getElementById("btnBeep").textContent = `Tiếng bíp: ${beepEnabled ? "BẬT" : "TẮT"}`; }
+function toggleBeep() {
+  beepEnabled = !beepEnabled;
+  localStorage.setItem(BEEP_KEY, beepEnabled ? "1" : "0");
+  updateBeepBtn();
+  if (beepEnabled) playBeep(true);
+}
+function playBeep(found = true) {
+  if (!beepEnabled) return;
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    if (Array.isArray(raw)) scanRows = raw;
-  } catch (_) { scanRows = []; }
-  render();
-  saveLocal();
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = found ? 1240 : 520;
+    gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (found ? 0.16 : 0.25));
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + (found ? 0.17 : 0.26));
+  } catch (_) {}
+}
+function triggerFlash() {
+  const f = document.getElementById("scanFlash");
+  f.classList.add("on");
+  setTimeout(() => f.classList.remove("on"), 180);
 }
 
-function parseExcelBuffer(buf, kind) {
+function openCatalogDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function saveLocalCache(kind, items) {
+  const idb = await openCatalogDb();
+  idb.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(items, kind);
+}
+async function loadLocalCache() {
+  const idb = await openCatalogDb();
+  const store = idb.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
+  for (const kind of ["TSCD", "CCDC"]) {
+    const items = await new Promise(res => {
+      const r = store.get(kind);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    });
+    if (Array.isArray(items) && items.length) applyItems(kind, items, "Cache máy");
+  }
+}
+
+function applyItems(kind, items, label) {
+  sharedCache[kind] = items;
+  items.forEach(item => {
+    db.set(norm(item.code), item);
+    if (item.serial) db.set(norm(item.serial), item);
+  });
+  document.getElementById(kind === "TSCD" ? "infoTscd" : "infoCcdc").textContent = `${label}: ${items.length} mục`;
+  rematchAll();
+}
+
+function parseExcelBuffer(buf, kind, label) {
   const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
   const sheetName = kind === "TSCD"
     ? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
     : (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
   const data = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
-  let count = 0;
-
+  const items = [];
   if (kind === "TSCD") {
     for (let i = 6; i < data.length; i++) {
       const code = String(data[i][4] || "").trim();
       if (!code) continue;
-      db.set(norm(code), {
-        code, type: "TSCD",
-        name: String(data[i][5] || "").trim(),
-        dept: String(data[i][10] || "").trim(),
-        owner: String(data[i][11] || "").trim(),
-        loc: String(data[i][12] || "").trim()
-      });
-      count++;
+      items.push({ code, serial: "", type: "TSCD", name: String(data[i][5]||"").trim(), dept: String(data[i][10]||"").trim(), owner: String(data[i][11]||"").trim(), loc: String(data[i][12]||"").trim() });
     }
-    document.getElementById("infoTscd").textContent = `${sheetName}: ${count} mã`;
   } else {
     for (let i = 7; i < data.length; i++) {
       const code = String(data[i][3] || "").trim();
       const serial = String(data[i][5] || "").trim();
       if (!code && !serial) continue;
-      const item = {
-        code: code || serial, type: "CCDC",
-        name: String(data[i][4] || "").trim() + (serial ? ` (S/N: ${serial})` : ""),
-        dept: String(data[i][16] || "").trim(),
-        owner: String(data[i][17] || "").trim(),
-        loc: String(data[i][18] || "").trim()
-      };
-      if (code) db.set(norm(code), item);
-      if (serial) db.set(norm(serial), item);
-      count++;
+      items.push({ code: code || serial, serial, type: "CCDC", name: String(data[i][4]||"").trim() + (serial ? ` (S/N: ${serial})` : ""), dept: String(data[i][16]||"").trim(), owner: String(data[i][17]||"").trim(), loc: String(data[i][18]||"").trim() });
     }
-    document.getElementById("infoCcdc").textContent = `${sheetName}: ${count} mã`;
   }
-  rematchAll();
+  applyItems(kind, items, label);
+  saveLocalCache(kind, items).catch(() => {});
 }
 
 function loadExcel(file, kind) {
   if (!file) return;
   const fr = new FileReader();
   fr.onload = e => {
-    parseExcelBuffer(e.target.result, kind);
-    setStatus(`Đã nạp ${kind} (tổng kho đối chiếu: ${db.size} mã).`);
+    parseExcelBuffer(e.target.result, kind, "Đã nạp");
+    setStatus(`Đã nạp ${kind}. Bấm "Đẩy kho lên GitHub" để người khác dùng chung.`);
   };
   fr.readAsArrayBuffer(file);
+}
+
+function toBase64Utf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+async function putGithubFile(owner, repo, token, path, contentStr, message) {
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+  let sha = "";
+  const headRes = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (headRes.ok) {
+    const info = await headRes.json();
+    sha = info.sha || "";
+  }
+  const putRes = await fetch(url, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ message, content: toBase64Utf8(contentStr), ...(sha ? { sha } : {}) })
+  });
+  if (!putRes.ok) throw new Error(`${path}: HTTP ${putRes.status}`);
+}
+
+async function publishCatalogToGithub() {
+  const owner = document.getElementById("ghOwner").value.trim();
+  const repo = document.getElementById("ghRepo").value.trim();
+  const token = tokenInput.value.trim();
+  if (!owner || !repo || !token) return alert("Cần nhập Owner, Repo và GitHub Token.");
+  if (!sharedCache.TSCD.length && !sharedCache.CCDC.length) return alert("Chưa có dữ liệu TSCD/CCDC để đẩy.");
+  localStorage.setItem(TOKEN_KEY, token);
+  setStatus("Đang đẩy tscd_cache.json và ccdc_cache.json lên GitHub...");
+  try {
+    if (sharedCache.TSCD.length) await putGithubFile(owner, repo, token, "tscd_cache.json", JSON.stringify(sharedCache.TSCD), "Update TSCD cache");
+    if (sharedCache.CCDC.length) await putGithubFile(owner, repo, token, "ccdc_cache.json", JSON.stringify(sharedCache.CCDC), "Update CCDC cache");
+    setStatus("Đã đẩy kho chung lên GitHub! Mọi người vào sau sẽ tự có sẵn.");
+  } catch (e) {
+    setStatus("Lỗi đẩy GitHub: " + e.message);
+  }
+}
+
+function downloadJsonCaches() {
+  for (const [kind, fname] of [["TSCD", "tscd_cache.json"], ["CCDC", "ccdc_cache.json"]]) {
+    const blob = new Blob([JSON.stringify(sharedCache[kind] || [])], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = fname; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+}
+
+function saveScanLocal() {
+  try { localStorage.setItem(SCAN_KEY, JSON.stringify(scanRows)); } catch (_) {}
+  document.getElementById("infoScan").textContent = `Tự lưu máy: ${scanRows.length} dòng`;
+}
+function loadScanLocal() {
+  try { const raw = JSON.parse(localStorage.getItem(SCAN_KEY) || "[]"); if (Array.isArray(raw)) scanRows = raw; } catch (_) { scanRows = []; }
+  render(); saveScanLocal();
 }
 
 function loadScanFile(file) {
@@ -176,21 +313,9 @@ function loadScanFile(file) {
     for (let i = 1; i < data.length; i++) {
       const code = String(data[i][1] || "").trim();
       if (!code) continue;
-      scanRows.push({
-        code,
-        type: String(data[i][2] || "CHƯA RÕ"),
-        name: String(data[i][3] || ""),
-        dept: String(data[i][4] || ""),
-        owner: String(data[i][5] || ""),
-        loc: String(data[i][6] || ""),
-        status: String(data[i][7] || "Không tìm thấy"),
-        source: String(data[i][8] || "File cũ"),
-        scannedAt: String(data[i][9] || ""),
-        count: Number(data[i][10] || 1)
-      });
+      scanRows.push({ code, type: String(data[i][2]||"CHƯA RÕ"), name: String(data[i][3]||""), dept: String(data[i][4]||""), owner: String(data[i][5]||""), loc: String(data[i][6]||""), status: String(data[i][7]||"Không tìm thấy"), source: String(data[i][8]||"File cũ"), scannedAt: String(data[i][9]||""), count: Number(data[i][10]||1) });
     }
-    rematchAll();
-    setStatus(`Đã nạp ${scanRows.length} dòng từ ${name}.`);
+    rematchAll(); setStatus(`Đã nạp ${scanRows.length} dòng từ ${name}.`);
   };
   fr.readAsArrayBuffer(file);
 }
@@ -198,173 +323,93 @@ function loadScanFile(file) {
 function rematchAll() {
   scanRows.forEach(r => {
     const hit = db.get(norm(r.code));
-    if (hit) {
-      r.type = hit.type; r.name = hit.name; r.dept = hit.dept; r.owner = hit.owner; r.status = "Đã tìm thấy";
-    }
+    if (hit) { r.type = hit.type; r.name = hit.name; r.dept = hit.dept; r.owner = hit.owner; r.status = "Đã tìm thấy"; }
   });
-  saveLocal();
-  render();
+  saveScanLocal(); render();
 }
 
 function addScan(raw, source) {
   const code = String(raw || "").trim();
   const k = norm(code);
   const now = Date.now();
-  if (!k || (k === lastNorm && now - lastTs < 1500)) return;
+  if (!k || (k === lastNorm && now - lastTs < 1200)) return;
   lastNorm = k; lastTs = now;
 
   const hit = db.get(k);
   const loc = document.getElementById("locInput").value.trim() || "Kho TT";
   const ts = new Date().toISOString().slice(0, 16).replace("T", " ");
   let item = scanRows.find(x => norm(x.code) === k);
-
   if (item) {
     item.count += 1; item.loc = loc; item.source = source; item.scannedAt = ts;
     if (hit) { item.type = hit.type; item.name = hit.name; item.dept = hit.dept; item.owner = hit.owner; item.status = "Đã tìm thấy"; }
   } else {
-    item = {
-      code,
-      type: hit ? hit.type : "CHƯA RÕ",
-      name: hit ? hit.name : "",
-      dept: hit ? hit.dept : "",
-      owner: hit ? hit.owner : "",
-      loc,
-      status: hit ? "Đã tìm thấy" : "Không tìm thấy",
-      source,
-      scannedAt: ts,
-      count: 1
-    };
+    item = { code, type: hit ? hit.type : "CHƯA RÕ", name: hit ? hit.name : "", dept: hit ? hit.dept : "", owner: hit ? hit.owner : "", loc, status: hit ? "Đã tìm thấy" : "Không tìm thấy", source, scannedAt: ts, count: 1 };
     scanRows.push(item);
   }
   document.getElementById("codeInput").value = "";
-  saveLocal();
-  render();
+  saveScanLocal(); render(); triggerFlash(); playBeep(Boolean(hit));
   setStatus(`${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"}`);
 }
 
 function render() {
   document.getElementById("tbody").innerHTML = scanRows.map((r, i) => `
-    <tr>
-      <td>${i+1}</td>
-      <td>${r.code}</td>
-      <td>${r.type}</td>
-      <td>${r.name}</td>
-      <td>${r.dept}</td>
-      <td>${r.owner}</td>
-      <td>${r.loc}</td>
-      <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${r.status}</td>
-      <td>${r.source}</td>
-      <td>${r.scannedAt}</td>
-      <td>${r.count}</td>
-    </tr>`).join("");
+    <tr><td>${i+1}</td><td>${r.code}</td><td>${r.type}</td><td>${r.name}</td><td>${r.dept}</td><td>${r.owner}</td><td>${r.loc}</td><td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${r.status}</td><td>${r.source}</td><td>${r.scannedAt}</td><td>${r.count}</td></tr>`).join("");
 }
 
 function clearScan() {
-  if (!confirm("Xoá toàn bộ danh sách đang quét trên máy?")) return;
-  scanRows = [];
-  saveLocal();
-  render();
-  setStatus("Đã xoá danh sách quét.");
+  if (!confirm("Xoá danh sách quét trên máy?")) return;
+  scanRows = []; saveScanLocal(); render(); setStatus("Đã xoá danh sách quét.");
 }
 
 async function toggleCam() {
   if (scanning) return stopCam();
+  if (beepEnabled && !audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
   const video = document.getElementById("video");
   const camBox = document.getElementById("camBox");
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false
-    });
-    video.srcObject = stream;
-    camBox.style.display = "block";
-    await video.play();
-    scanning = true;
-    document.getElementById("btnCam").textContent = "Tắt Camera";
-    setStatus("Đang quét QR / Barcode...");
-
-    if ("BarcodeDetector" in window) {
-      try { detector = new BarcodeDetector({ formats: ["qr_code","code_128","code_39","ean_13","ean_8","upc_a","data_matrix"] }); }
-      catch (_) { detector = null; }
-    }
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = stream; camBox.style.display = "block"; await video.play();
+    scanning = true; document.getElementById("btnCam").textContent = "Tắt Camera"; setStatus("Đang bắt nét & quét QR/Barcode...");
+    if ("BarcodeDetector" in window) { try { detector = new BarcodeDetector({ formats: ["qr_code","code_128","code_39","ean_13","ean_8","upc_a","data_matrix"] }); } catch (_) { detector = null; } }
     scanLoop();
-  } catch (e) {
-    setStatus(`Camera lỗi (${e.name}) — dùng nút Chụp / Chọn ảnh mã hoặc Nhập tay.`);
-  }
+  } catch (e) { setStatus(`Camera lỗi (${e.name}) — dùng Chụp / Chọn ảnh mã hoặc Nhập tay.`); }
 }
 
 async function scanLoop() {
   if (!scanning || !stream) return;
-  const video = document.getElementById("video");
-  const cvs = document.getElementById("cvs");
+  const video = document.getElementById("video"); const cvs = document.getElementById("cvs");
   if (video.readyState >= 2 && video.videoWidth > 0) {
-    const w = Math.min(video.videoWidth, 960);
-    const h = Math.round(video.videoHeight * (w / video.videoWidth));
+    const w = Math.min(video.videoWidth, 960); const h = Math.round(video.videoHeight * (w / video.videoWidth));
     cvs.width = w; cvs.height = h;
-    const ctx = cvs.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(video, 0, 0, w, h);
-
+    const ctx = cvs.getContext("2d", { willReadFrequently: true }); ctx.drawImage(video, 0, 0, w, h);
     let found = "";
-    if (window.jsQR) {
-      const img = ctx.getImageData(0, 0, w, h);
-      const qr = jsQR(img.data, w, h, { inversionAttempts: "attemptBoth" });
-      if (qr && qr.data) found = qr.data.trim();
-    }
-    if (!found && detector) {
-      try {
-        const hits = await detector.detect(cvs);
-        if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim();
-      } catch (_) {}
-    }
-    if (found) {
-      addScan(found, "Camera");
-      stopCam();
-      return;
-    }
+    if (window.jsQR) { const qr = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" }); if (qr && qr.data) found = qr.data.trim(); }
+    if (!found && detector) { try { const hits = await detector.detect(cvs); if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim(); } catch (_) {} }
+    if (found) { addScan(found, "Camera"); stopCam(); return; }
   }
-  loopTimer = setTimeout(scanLoop, 180);
+  loopTimer = setTimeout(scanLoop, 170);
 }
 
 function stopCam() {
-  scanning = false;
-  if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
+  scanning = false; if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  const video = document.getElementById("video");
-  video.srcObject = null;
-  document.getElementById("camBox").style.display = "none";
-  document.getElementById("btnCam").textContent = "Bật Camera QR/Barcode";
+  const video = document.getElementById("video"); video.srcObject = null;
+  document.getElementById("camBox").style.display = "none"; document.getElementById("btnCam").textContent = "Bật Camera QR/Barcode";
 }
 
 function decodeImg(input) {
-  const file = input.files && input.files[0];
-  if (!file) return;
-  const url = URL.createObjectURL(file);
-  const img = new Image();
+  const file = input.files && input.files[0]; if (!file) return;
+  const url = URL.createObjectURL(file); const img = new Image();
   img.onload = async () => {
     const cvs = document.getElementById("cvs");
     const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-    cvs.width = Math.round(img.width * scale);
-    cvs.height = Math.round(img.height * scale);
-    const ctx = cvs.getContext("2d");
-    ctx.drawImage(img, 0, 0, cvs.width, cvs.height);
-
+    cvs.width = Math.round(img.width * scale); cvs.height = Math.round(img.height * scale);
+    const ctx = cvs.getContext("2d"); ctx.drawImage(img, 0, 0, cvs.width, cvs.height);
     let found = "";
-    if (window.jsQR) {
-      const d = ctx.getImageData(0, 0, cvs.width, cvs.height);
-      const qr = jsQR(d.data, cvs.width, cvs.height, { inversionAttempts: "attemptBoth" });
-      if (qr && qr.data) found = qr.data.trim();
-    }
-    if (!found && window.ZXing) {
-      try {
-        const r = new ZXing.BrowserMultiFormatReader();
-        const res = await r.decodeFromImageUrl(url);
-        if (res) found = res.getText().trim();
-      } catch (_) {}
-    }
-    URL.revokeObjectURL(url);
-    input.value = "";
-    if (found) addScan(found, "Ảnh chụp");
-    else setStatus("Không đọc được mã từ ảnh, hãy thử chụp rõ hơn hoặc nhập tay.");
+    if (window.jsQR) { const qr = jsQR(ctx.getImageData(0, 0, cvs.width, cvs.height).data, cvs.width, cvs.height, { inversionAttempts: "attemptBoth" }); if (qr && qr.data) found = qr.data.trim(); }
+    if (!found && window.ZXing) { try { const res = await (new ZXing.BrowserMultiFormatReader()).decodeFromImageUrl(url); if (res) found = res.getText().trim(); } catch (_) {} }
+    URL.revokeObjectURL(url); input.value = "";
+    if (found) addScan(found, "Ảnh chụp"); else setStatus("Không đọc được mã từ ảnh, hãy nhập tay.");
   };
   img.src = url;
 }
@@ -380,28 +425,23 @@ function exportXlsx() {
   XLSX.writeFile(wb, `scan-${loc}-${d}.xlsx`);
 }
 
-async function tryAutoLoadRepoFiles() {
-  const targets = [
-    ["tscd.xlsx", "TSCD"],
-    ["ccdc.xlsx", "CCDC"]
-  ];
-  let loaded = 0;
-  for (const [fname, kind] of targets) {
+async function initSharedCatalog() {
+  try { await loadLocalCache(); } catch (_) {}
+  let loadedRepo = 0;
+  for (const [kind, jsonName, xlsxName] of [["TSCD","tscd_cache.json","tscd.xlsx"],["CCDC","ccdc_cache.json","ccdc.xlsx"]]) {
     try {
-      const res = await fetch(`./${fname}`, { cache: "no-store" });
-      if (!res.ok) continue;
-      const buf = await res.arrayBuffer();
-      parseExcelBuffer(buf, kind);
-      loaded++;
+      const rJson = await fetch(`./${jsonName}`, { cache: "no-store" });
+      if (rJson.ok) { const arr = await rJson.json(); if (Array.isArray(arr) && arr.length) { applyItems(kind, arr, "Kho chung"); loadedRepo++; continue; } }
+      const rXlsx = await fetch(`./${xlsxName}`, { cache: "no-store" });
+      if (rXlsx.ok) { parseExcelBuffer(await rXlsx.arrayBuffer(), kind, "Repo Excel"); loadedRepo++; }
     } catch (_) {}
   }
-  setStatus(loaded
-    ? `Đã tự nạp ${loaded} file từ repo (tổng kho: ${db.size} mã).`
-    : "Sẵn sàng — chọn file TSCD và CCDC (.xlsx) để đối chiếu.");
+  setStatus(db.size ? `Sẵn sàng — kho đối chiếu: ${db.size} mã${loadedRepo ? " (đồng bộ từ repo)" : ""}.` : "Chưa có kho chung — chọn TSCD/CCDC rồi đẩy lên GitHub.");
 }
 
-loadLocal();
-tryAutoLoadRepoFiles();
+updateBeepBtn();
+loadScanLocal();
+initSharedCatalog();
 </script>
 </body>
 </html>
