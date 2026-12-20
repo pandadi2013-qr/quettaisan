@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>HTV KIỂM KÊ TÀI SẢN Scanner</title>
+  <title>HTV Kiểm Kê Tài Sản — 3D QR &amp; Barcode</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -11,16 +11,11 @@
     :root {
       --bg-1: #070b14;
       --bg-2: #0f172a;
-      --glass: rgba(255, 255, 255, 0.06);
       --glass-border: rgba(255, 255, 255, 0.14);
       --text: #f1f5f9;
       --muted: #94a3b8;
       --blue: #38bdf8;
-      --blue-d: #0284c7;
       --green: #34d399;
-      --green-d: #059669;
-      --red: #fb7185;
-      --red-d: #be123c;
       --amber: #fbbf24;
     }
 
@@ -41,15 +36,9 @@
       overflow-x: hidden;
     }
 
-    /* Các khối cầu 3D mờ phía sau tạo chiều sâu */
     .orb {
-      position: fixed;
-      border-radius: 50%;
-      filter: blur(50px);
-      opacity: 0.35;
-      pointer-events: none;
-      z-index: 0;
-      animation: floatOrb 9s ease-in-out infinite alternate;
+      position: fixed; border-radius: 50%; filter: blur(50px); opacity: 0.35;
+      pointer-events: none; z-index: 0; animation: floatOrb 9s ease-in-out infinite alternate;
     }
     .orb-1 { width: 220px; height: 220px; background: #0ea5e9; top: -60px; left: -60px; }
     .orb-2 { width: 200px; height: 200px; background: #10b981; bottom: -50px; right: -50px; animation-delay: -3s; }
@@ -58,176 +47,96 @@
       to { transform: translate(22px, 18px) scale(1.08); }
     }
 
-    .app {
-      position: relative;
-      z-index: 1;
-      max-width: 960px;
-      margin: auto;
-      perspective: 1200px;
-    }
+    .app { position: relative; z-index: 1; max-width: 960px; margin: auto; }
 
-    /* Thẻ tiêu đề 3D */
     .hero {
       background: linear-gradient(145deg, rgba(255,255,255,0.11), rgba(255,255,255,0.03));
-      border: 1px solid var(--glass-border);
-      border-radius: 22px;
-      padding: 18px 18px 16px;
-      margin-bottom: 14px;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.42),
-        inset 0 1px 0 rgba(255, 255, 255, 0.22);
-      transform-style: preserve-3d;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      border: 1px solid var(--glass-border); border-radius: 22px; padding: 18px;
+      margin-bottom: 14px; backdrop-filter: blur(16px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
     .hero-title { display: flex; align-items: center; gap: 12px; }
     .logo-3d {
-      width: 46px; height: 46px;
-      border-radius: 14px;
+      width: 46px; height: 46px; border-radius: 14px;
       background: linear-gradient(135deg, #38bdf8, #2563eb 65%, #10b981);
-      display: grid; place-items: center;
-      font-weight: 900; font-size: 15px; letter-spacing: 0.5px; color: #fff;
+      display: grid; place-items: center; font-weight: 900; font-size: 15px; color: #fff;
       box-shadow: 0 10px 20px rgba(14, 165, 233, 0.35), inset 0 2px 3px rgba(255,255,255,0.45);
       transform: rotate(-6deg);
     }
     .hero h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
     .hero p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
     .badge-sync {
-      font-size: 11px; font-weight: 700;
-      padding: 6px 10px; border-radius: 999px;
-      background: rgba(52, 211, 153, 0.14);
-      border: 1px solid rgba(52, 211, 153, 0.4);
-      color: #6ee7b7;
-      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.4);
+      color: #6ee7b7; display: inline-flex; align-items: center; gap: 6px;
     }
     .dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: #34d399;
-      box-shadow: 0 0 10px #34d399;
-      animation: pulseDot 1.6s infinite;
+      width: 7px; height: 7px; border-radius: 50%; background: #34d399;
+      box-shadow: 0 0 10px #34d399; animation: pulseDot 1.6s infinite;
     }
-    @keyframes pulseDot {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.4); opacity: 0.65; }
-    }
+    @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.4); opacity: 0.65; } }
 
-    /* Hàng thẻ thống kê 3D */
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
     @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
     .stat-card {
       background: linear-gradient(155deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02));
-      border: 1px solid var(--glass-border);
-      border-radius: 16px;
-      padding: 12px 14px;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px 14px;
       box-shadow: 0 10px 24px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.16);
-      transition: transform 0.2s ease, border-color 0.2s ease;
     }
-    .stat-card:hover { transform: translateY(-3px); border-color: rgba(56,189,248,0.45); }
     .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
     .stat-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
     .stat-val.blue { color: var(--blue); }
     .stat-val.green { color: var(--green); }
     .stat-val.amber { color: var(--amber); }
 
-    /* Panel chính */
     .panel {
       background: linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,255,255,0.025));
-      border: 1px solid var(--glass-border);
-      border-radius: 22px;
-      padding: 14px;
+      border: 1px solid var(--glass-border); border-radius: 22px; padding: 14px;
       backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
       box-shadow: 0 20px 44px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.18);
     }
 
-    /* Nút bấm nổi 3D */
-    .actions {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-      gap: 9px;
-      margin-bottom: 12px;
+    .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 9px; margin-bottom: 10px; }
+    .mode-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .mode-btn {
+      flex: 1; min-width: 92px; padding: 8px 10px; border-radius: 11px; font-size: 12px; font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(15,23,42,0.65); color: var(--muted); cursor: pointer;
     }
+    .mode-btn.active {
+      background: rgba(56,189,248,0.2); border-color: var(--blue); color: #e0f2fe;
+      box-shadow: 0 0 14px rgba(56,189,248,0.24);
+    }
+
     .btn3d {
-      border: none;
-      border-radius: 13px;
-      padding: 12px 12px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #fff;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
-      position: relative;
-      user-select: none;
+      border: none; border-radius: 13px; padding: 12px; font-size: 13px; font-weight: 800; color: #fff;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease; user-select: none;
     }
     .btn3d:active { transform: translateY(3px); }
-    .btn-cam {
-      background: linear-gradient(180deg, #38bdf8, #0284c7);
-      box-shadow: 0 5px 0 #0369a1, 0 10px 22px rgba(14,165,233,0.38);
-    }
-    .btn-cam:active { box-shadow: 0 2px 0 #0369a1, 0 4px 10px rgba(14,165,233,0.28); }
-    .btn-cam.on {
-      background: linear-gradient(180deg, #f43f5e, #be123c);
-      box-shadow: 0 5px 0 #881337, 0 10px 22px rgba(244,63,94,0.38);
-    }
-    .btn-ok {
-      background: linear-gradient(180deg, #34d399, #059669);
-      box-shadow: 0 5px 0 #047857, 0 10px 20px rgba(16,185,129,0.32);
-    }
-    .btn-ok:active { box-shadow: 0 2px 0 #047857; }
-    .btn-sec {
-      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.07));
-      border: 1px solid rgba(255,255,255,0.18);
-      box-shadow: 0 5px 0 rgba(0,0,0,0.38), 0 8px 18px rgba(0,0,0,0.25);
-    }
-    .btn-sec:active { box-shadow: 0 2px 0 rgba(0,0,0,0.38); }
-    .btn-warn {
-      background: linear-gradient(180deg, #fb7185, #be123c);
-      box-shadow: 0 5px 0 #881337, 0 8px 18px rgba(190,18,60,0.28);
-    }
-    .btn-warn:active { box-shadow: 0 2px 0 #881337; }
+    .btn-cam { background: linear-gradient(180deg, #38bdf8, #0284c7); box-shadow: 0 5px 0 #0369a1, 0 10px 22px rgba(14,165,233,0.38); }
+    .btn-cam.on { background: linear-gradient(180deg, #f43f5e, #be123c); box-shadow: 0 5px 0 #881337, 0 10px 22px rgba(244,63,94,0.38); }
+    .btn-ok { background: linear-gradient(180deg, #34d399, #059669); box-shadow: 0 5px 0 #047857, 0 10px 20px rgba(16,185,129,0.32); }
+    .btn-sec { background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.07)); border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 5px 0 rgba(0,0,0,0.38); }
+    .btn-warn { background: linear-gradient(180deg, #fb7185, #be123c); box-shadow: 0 5px 0 #881337; }
 
-    /* Khung camera nằm ngay phía trên, gọn trong tầm mắt iPhone */
     #camBox {
-      display: none;
-      margin: 4px 0 14px;
-      scroll-margin-top: 10px;
-      border-radius: 18px;
-      overflow: hidden;
-      background: #000;
-      border: 1px solid rgba(56, 189, 248, 0.5);
+      display: none; margin: 4px 0 14px; scroll-margin-top: 10px; border-radius: 18px; overflow: hidden;
+      background: #000; border: 1px solid rgba(56, 189, 248, 0.5);
       box-shadow: 0 0 28px rgba(56,189,248,0.25), 0 14px 30px rgba(0,0,0,0.5);
     }
     .cam-card { position: relative; width: 100%; max-height: 52vh; overflow: hidden; }
     video { width: 100%; height: 52vh; max-height: 310px; display: block; object-fit: cover; }
     .scan-overlay {
-      position: absolute; inset: 0; pointer-events: none;
-      display: flex; align-items: flex-start; justify-content: center;
-      padding-top: 18px;
-      background: radial-gradient(circle, transparent 42%, rgba(0,0,0,0.45) 100%);
+      position: absolute; inset: 0; pointer-events: none; display: flex; align-items: flex-start;
+      justify-content: center; padding-top: 22px; background: radial-gradient(circle, transparent 42%, rgba(0,0,0,0.45) 100%);
     }
     .scan-frame {
-      position: relative;
-      width: min(62vw, 215px); height: min(62vw, 215px);
-      border-radius: 18px;
-      box-shadow: 0 0 0 999px rgba(0,0,0,0.28);
-      animation: focusPulse 1.8s ease-in-out infinite;
+      position: relative; width: min(64vw, 220px); height: min(64vw, 220px); border-radius: 18px;
+      box-shadow: 0 0 0 999px rgba(0,0,0,0.28); animation: focusPulse 1.8s ease-in-out infinite;
+      transition: width 0.2s, height 0.2s;
     }
+    .scan-frame.barcode-mode { width: min(86vw, 340px); height: 120px; }
     .corner { position: absolute; width: 26px; height: 26px; border-color: #34d399; border-style: solid; filter: drop-shadow(0 0 6px #34d399); }
     .tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 14px; }
     .tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 14px; }
@@ -244,53 +153,23 @@
     @keyframes sweepBeam { 0% { top: 8%; } 100% { top: 90%; } }
     @keyframes focusPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
 
-    /* Nhập tay & vị trí */
-    .input-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-    }
-    input[type="text"], .field {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 12px;
-      padding: 11px 12px;
-      font-size: 14px;
-      color: #fff;
-      outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
+    .input-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .field {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px; padding: 11px 12px; font-size: 14px; color: #fff; outline: none;
     }
     .field:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(56,189,248,0.22); }
     .field::placeholder { color: #64748b; }
 
-    /* Thanh trạng thái */
     #status {
-      padding: 10px 13px;
-      border-radius: 12px;
-      background: rgba(14, 165, 233, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.32);
-      color: #bae6fd;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 12px;
+      padding: 10px 13px; border-radius: 12px; background: rgba(14, 165, 233, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.32); color: #bae6fd; font-size: 13px; font-weight: 600; margin-bottom: 12px;
     }
 
-    /* Bảng dữ liệu */
-    .tbl-wrap {
-      overflow-x: auto;
-      border-radius: 14px;
-      border: 1px solid var(--glass-border);
-      background: rgba(7, 11, 20, 0.55);
-    }
+    .tbl-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--glass-border); background: rgba(7, 11, 20, 0.55); }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: left; white-space: nowrap; }
-    th {
-      background: rgba(255,255,255,0.06);
-      color: #cbd5e1;
-      font-weight: 700;
-      position: sticky; top: 0;
-    }
+    th { background: rgba(255,255,255,0.06); color: #cbd5e1; font-weight: 700; position: sticky; top: 0; }
     tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
     .hit { color: #34d399; font-weight: 800; }
     .miss { color: #fb7185; font-weight: 800; }
@@ -307,34 +186,22 @@
         <div class="logo-3d">HTV</div>
         <div>
           <h1>KIỂM KÊ TÀI SẢN 3D</h1>
-          <p>Trung tâm Phát hình Tư liệu · Đồng bộ TSCD &amp; CCDC</p>
+          <p>Trung tâm Phát hình Tư liệu · QR &amp; Mã vạch 1D</p>
         </div>
       </div>
       <div class="badge-sync"><span class="dot"></span><span id="repoBadge">Đang kết nối kho...</span></div>
     </div>
 
     <div class="stats">
-      <div class="stat-card">
-        <div class="stat-label">Kho đối chiếu</div>
-        <div class="stat-val blue" id="statCatalog">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Đã quét</div>
-        <div class="stat-val" id="statTotal">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Đã tìm thấy</div>
-        <div class="stat-val green" id="statHit">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Chưa rõ</div>
-        <div class="stat-val amber" id="statMiss">0</div>
-      </div>
+      <div class="stat-card"><div class="stat-label">Kho đối chiếu</div><div class="stat-val blue" id="statCatalog">0</div></div>
+      <div class="stat-card"><div class="stat-label">Đã quét</div><div class="stat-val" id="statTotal">0</div></div>
+      <div class="stat-card"><div class="stat-label">Đã tìm thấy</div><div class="stat-val green" id="statHit">0</div></div>
+      <div class="stat-card"><div class="stat-label">Chưa rõ</div><div class="stat-val amber" id="statMiss">0</div></div>
     </div>
 
     <div class="panel">
       <div class="actions">
-        <button class="btn3d btn-cam" id="btnCam" onclick="toggleCam()">📷 Quét QR/Barcode</button>
+        <button class="btn3d btn-cam" id="btnCam" onclick="toggleCam()">📷 Bật Camera</button>
         <button class="btn3d btn-sec" id="btnBeep" onclick="toggleBeep()">🔊 Bíp: BẬT</button>
         <button class="btn3d btn-sec" onclick="document.getElementById('imgPick').click()">🖼️ Chụp ảnh mã</button>
         <input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
@@ -342,11 +209,17 @@
         <button class="btn3d btn-warn" onclick="clearScan()">🗑️ Xoá ds</button>
       </div>
 
+      <div class="mode-bar">
+        <button class="mode-btn active" id="mode-auto" onclick="setScanMode('auto')">⚡ Tự động (QR + Barcode)</button>
+        <button class="mode-btn" id="mode-qr" onclick="setScanMode('qr')">▦ Chỉ QR Code</button>
+        <button class="mode-btn" id="mode-barcode" onclick="setScanMode('barcode')">▮▯ Mã vạch 1D</button>
+      </div>
+
       <div id="camBox">
         <div class="cam-card">
           <video id="video" playsinline webkit-playsinline autoplay muted></video>
           <div class="scan-overlay">
-            <div class="scan-frame">
+            <div class="scan-frame" id="scanFrame">
               <span class="corner tl"></span><span class="corner tr"></span>
               <span class="corner bl"></span><span class="corner br"></span>
               <div class="laser"></div>
@@ -357,7 +230,7 @@
       </div>
 
       <div class="input-row">
-        <input class="field" id="codeInput" placeholder="Nhập / dán Số hiệu hoặc Serial..." style="flex:1;min-width:185px" onkeydown="if(event.key==='Enter') addScan(this.value,'Nhập tay')">
+        <input class="field" id="codeInput" placeholder="Nhập / dán Số hiệu, Barcode hoặc Serial..." style="flex:1;min-width:185px" onkeydown="if(event.key==='Enter') addScan(this.value,'Nhập tay')">
         <input class="field" id="locInput" value="Kho TT" placeholder="Vị trí" style="width:125px">
         <button class="btn3d btn-sec" onclick="addScan(document.getElementById('codeInput').value,'Nhập tay')">＋ Thêm</button>
       </div>
@@ -385,14 +258,31 @@ const BEEP_KEY = "htv_gh_beep_v1";
 const DB_NAME = "htv_catalog_shared_db";
 const STORE_NAME = "catalog";
 
+const BARCODE_FORMATS = ["code_128","code_39","code_93","ean_13","ean_8","upc_a","upc_e","itf","codabar"];
+const ALL_FORMATS = ["qr_code", "data_matrix", ...BARCODE_FORMATS];
+
 const db = new Map();
 let scanRows = [];
+let scanMode = "auto";
 let beepEnabled = localStorage.getItem(BEEP_KEY) !== "0";
 let audioCtx = null;
-let stream = null, scanning = false, loopTimer = null, detector = null, lastNorm = "", lastTs = 0;
+let stream = null, scanning = false, loopTimer = null, detector = null, zxingReader = null, lastNorm = "", lastTs = 0;
 
 const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 const setStatus = msg => { document.getElementById("status").textContent = msg; };
+
+function setScanMode(mode) {
+  scanMode = mode;
+  ["auto", "qr", "barcode"].forEach(m => {
+    document.getElementById("mode-" + m).classList.toggle("active", m === mode);
+  });
+  document.getElementById("scanFrame").classList.toggle("barcode-mode", mode === "barcode");
+  if ("BarcodeDetector" in window) {
+    const formats = mode === "qr" ? ["qr_code", "data_matrix"] : mode === "barcode" ? BARCODE_FORMATS : ALL_FORMATS;
+    try { detector = new BarcodeDetector({ formats }); } catch (_) { detector = null; }
+  }
+  setStatus(mode === "barcode" ? "Chế độ Mã vạch 1D: đưa vạch ngang vào giữa khung." : mode === "qr" ? "Chế độ QR Code." : "Chế độ Tự động (QR + Mã vạch 1D).");
+}
 
 function updateStats() {
   const hits = scanRows.filter(r => r.status === "Đã tìm thấy").length;
@@ -402,9 +292,7 @@ function updateStats() {
   document.getElementById("statMiss").textContent = scanRows.length - hits;
 }
 
-function updateBeepBtn() {
-  document.getElementById("btnBeep").textContent = beepEnabled ? "🔊 Bíp: BẬT" : "🔇 Bíp: TẮT";
-}
+function updateBeepBtn() { document.getElementById("btnBeep").textContent = beepEnabled ? "🔊 Bíp: BẬT" : "🔇 Bíp: TẮT"; }
 function toggleBeep() {
   beepEnabled = !beepEnabled;
   localStorage.setItem(BEEP_KEY, beepEnabled ? "1" : "0");
@@ -492,16 +380,10 @@ function parseExcelBuffer(buf, kind) {
   saveLocalCache(kind, items).catch(() => {});
 }
 
-function saveScanLocal() {
-  try { localStorage.setItem(SCAN_KEY, JSON.stringify(scanRows)); } catch (_) {}
-}
+function saveScanLocal() { try { localStorage.setItem(SCAN_KEY, JSON.stringify(scanRows)); } catch (_) {} }
 function loadScanLocal() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SCAN_KEY) || "[]");
-    if (Array.isArray(raw)) scanRows = raw;
-  } catch (_) { scanRows = []; }
-  render();
-  updateStats();
+  try { const raw = JSON.parse(localStorage.getItem(SCAN_KEY) || "[]"); if (Array.isArray(raw)) scanRows = raw; } catch (_) { scanRows = []; }
+  render(); updateStats();
 }
 
 function rematchAll() {
@@ -509,8 +391,7 @@ function rematchAll() {
     const hit = db.get(norm(r.code));
     if (hit) { r.type = hit.type; r.name = hit.name; r.dept = hit.dept; r.owner = hit.owner; r.status = "Đã tìm thấy"; }
   });
-  saveScanLocal();
-  render();
+  saveScanLocal(); render();
 }
 
 function addScan(raw, source) {
@@ -538,10 +419,7 @@ function addScan(raw, source) {
 
 function render() {
   const tbody = document.getElementById("tbody");
-  if (!scanRows.length) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="11">Chưa có thiết bị nào được quét.</td></tr>`;
-    return;
-  }
+  if (!scanRows.length) { tbody.innerHTML = `<tr class="empty-row"><td colspan="11">Chưa có thiết bị nào được quét.</td></tr>`; return; }
   tbody.innerHTML = scanRows.map((r, i) => `
     <tr>
       <td>${i+1}</td><td><b>${r.code}</b></td><td>${r.type}</td><td>${r.name}</td>
@@ -553,8 +431,7 @@ function render() {
 
 function clearScan() {
   if (!confirm("Xoá danh sách quét trên máy?")) return;
-  scanRows = []; saveScanLocal(); render(); updateStats();
-  setStatus("Đã xoá danh sách quét.");
+  scanRows = []; saveScanLocal(); render(); updateStats(); setStatus("Đã xoá danh sách quét.");
 }
 
 async function toggleCam() {
@@ -572,25 +449,66 @@ async function toggleCam() {
     scanning = true;
     btn.classList.add("on");
     btn.textContent = "⏹️ Tắt Camera";
-    setStatus("Đang bắt nét & quét QR / Barcode...");
-    if ("BarcodeDetector" in window) { try { detector = new BarcodeDetector({ formats: ["qr_code","code_128","code_39","ean_13","ean_8","upc_a","data_matrix"] }); } catch (_) { detector = null; } }
+    setScanMode(scanMode);
     scanLoop();
   } catch (e) { setStatus(`Camera lỗi (${e.name}) — dùng Chụp ảnh mã hoặc Nhập tay.`); }
 }
 
+async function decodeCanvasByMode(cvs, ctx, sx, sy, sw, sh, tw, th, urlFallback = "") {
+  cvs.width = tw; cvs.height = th;
+  ctx.drawImage(ctx.canvas._srcVideo || ctx.canvas._srcImg, sx, sy, sw, sh, 0, 0, tw, th);
+
+  if (scanMode !== "barcode" && window.jsQR) {
+    const qr = jsQR(ctx.getImageData(0, 0, tw, th).data, tw, th, { inversionAttempts: "attemptBoth" });
+    if (qr && qr.data) return qr.data.trim();
+  }
+  if (detector) {
+    try {
+      const hits = await detector.detect(cvs);
+      if (hits && hits.length && hits[0].rawValue) return hits[0].rawValue.trim();
+    } catch (_) {}
+  }
+  if (window.ZXing) {
+    try {
+      zxingReader = zxingReader || new ZXing.BrowserMultiFormatReader();
+      const res = urlFallback
+        ? await zxingReader.decodeFromImageUrl(urlFallback)
+        : await zxingReader.decodeFromCanvas(cvs);
+      if (res && res.getText) return res.getText().trim();
+    } catch (_) {}
+  }
+  return "";
+}
+
 async function scanLoop() {
   if (!scanning || !stream) return;
-  const video = document.getElementById("video"); const cvs = document.getElementById("cvs");
+  const video = document.getElementById("video");
+  const cvs = document.getElementById("cvs");
   if (video.readyState >= 2 && video.videoWidth > 0) {
-    const w = Math.min(video.videoWidth, 960); const h = Math.round(video.videoHeight * (w / video.videoWidth));
-    cvs.width = w; cvs.height = h;
-    const ctx = cvs.getContext("2d", { willReadFrequently: true }); ctx.drawImage(video, 0, 0, w, h);
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const ctx = cvs.getContext("2d", { willReadFrequently: true });
+    ctx._srcVideo = video; ctx._srcImg = null;
+
     let found = "";
-    if (window.jsQR) { const qr = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" }); if (qr && qr.data) found = qr.data.trim(); }
-    if (!found && detector) { try { const hits = await detector.detect(cvs); if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim(); } catch (_) {} }
+    if (scanMode === "barcode") {
+      // Dải ngang giữa cho mã vạch 1D
+      const sw = Math.round(vw * 0.92), sh = Math.round(vh * 0.36);
+      const sx = Math.round((vw - sw) / 2), sy = Math.round((vh - sh) / 2);
+      found = await decodeCanvasByMode(cvs, ctx, sx, sy, sw, sh, Math.min(sw, 1080), Math.min(sh, 420));
+    } else {
+      const size = Math.round(Math.min(vw, vh) * 0.66);
+      const sx = Math.round((vw - size) / 2), sy = Math.round((vh - size) / 2);
+      found = await decodeCanvasByMode(cvs, ctx, sx, sy, size, size, Math.min(size, 760), Math.min(size, 760));
+    }
+
+    if (!found) {
+      const w = Math.min(vw, 960), h = Math.round(vh * (w / vw));
+      found = await decodeCanvasByMode(cvs, ctx, 0, 0, w, h, w, h);
+    }
+
     if (found) { addScan(found, "Camera"); stopCam(); return; }
   }
-  loopTimer = setTimeout(scanLoop, 170);
+  loopTimer = setTimeout(scanLoop, 180);
 }
 
 function stopCam() {
@@ -599,8 +517,7 @@ function stopCam() {
   const video = document.getElementById("video"); video.srcObject = null;
   document.getElementById("camBox").style.display = "none";
   const btn = document.getElementById("btnCam");
-  btn.classList.remove("on");
-  btn.textContent = "📷 Quét QR/Barcode";
+  btn.classList.remove("on"); btn.textContent = "📷 Bật Camera";
 }
 
 function decodeImg(input) {
@@ -608,14 +525,20 @@ function decodeImg(input) {
   const url = URL.createObjectURL(file); const img = new Image();
   img.onload = async () => {
     const cvs = document.getElementById("cvs");
-    const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-    cvs.width = Math.round(img.width * scale); cvs.height = Math.round(img.height * scale);
-    const ctx = cvs.getContext("2d"); ctx.drawImage(img, 0, 0, cvs.width, cvs.height);
-    let found = "";
-    if (window.jsQR) { const qr = jsQR(ctx.getImageData(0, 0, cvs.width, cvs.height).data, cvs.width, cvs.height, { inversionAttempts: "attemptBoth" }); if (qr && qr.data) found = qr.data.trim(); }
-    if (!found && window.ZXing) { try { const res = await (new ZXing.BrowserMultiFormatReader()).decodeFromImageUrl(url); if (res) found = res.getText().trim(); } catch (_) {} }
+    const ctx = cvs.getContext("2d", { willReadFrequently: true });
+    ctx._srcVideo = null; ctx._srcImg = img;
+    const scale = Math.min(1, 1440 / Math.max(img.width, img.height));
+    const tw = Math.round(img.width * scale), th = Math.round(img.height * scale);
+
+    let found = await decodeCanvasByMode(cvs, ctx, 0, 0, img.width, img.height, tw, th, url);
+    if (!found && scanMode !== "qr") {
+      // Thử cắt dải ngang trung tâm nếu ảnh chụp mã vạch có nhiều viền trắng
+      const sh = Math.round(img.height * 0.45), sy = Math.round((img.height - sh) / 2);
+      found = await decodeCanvasByMode(cvs, ctx, 0, sy, img.width, sh, tw, Math.round(sh * scale));
+    }
     URL.revokeObjectURL(url); input.value = "";
-    if (found) addScan(found, "Ảnh chụp"); else setStatus("Không đọc được mã từ ảnh, hãy nhập tay.");
+    if (found) addScan(found, "Ảnh chụp");
+    else setStatus("Không đọc được mã từ ảnh, hãy thử chế độ Mã vạch 1D hoặc nhập tay.");
   };
   img.src = url;
 }
