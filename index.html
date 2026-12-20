@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTV Kiểm Kê (GitHub Pages)</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: -apple-system, sans-serif; background: #f2f2f7; margin: 0; padding: 12px; }
+    .box { max-width: 820px; margin: auto; background: #fff; border-radius: 14px; padding: 16px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    input, button { padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 14px; }
+    button { background: #007aff; color: #fff; border: none; font-weight: 700; cursor: pointer; }
+    button.sec { background: #e5e5ea; color: #111; }
+    button.ok { background: #34c759; }
+    video { width: 100%; max-height: 300px; background: #000; border-radius: 12px; display: none; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #e5e5ea; padding: 6px; text-align: left; }
+    th { background: #f5f7fa; }
+    .hint { font-size: 12px; color: #555; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+<div class="box">
+  <h3>HTV KIỂM KÊ TSCD & CCDC</h3>
+
+  <div class="row">
+    <input id="gasUrl" placeholder="Dán link Web App /exec..." style="flex:1">
+    <button class="sec" onclick="loadCatalogJsonp()">Nạp danh mục</button>
+  </div>
+  <div class="hint">
+    Dự phòng nếu /exec bị khóa đăng nhập:
+    <label>TSCD <input type="file" accept=".xlsx,.xls" onchange="loadExcel(this.files[0],'TSCD')"></label>
+    <label>CCDC <input type="file" accept=".xlsx,.xls" onchange="loadExcel(this.files[0],'CCDC')"></label>
+  </div>
+
+  <div class="row">
+    <button id="btnCam" onclick="toggleCam()">Bật Camera QR/Barcode</button>
+    <button class="sec" onclick="document.getElementById('imgPick').click()">Chụp/Chọn ảnh mã</button>
+    <input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
+    <button class="ok" onclick="exportXlsx()">Xuất .xlsx theo mẫu</button>
+  </div>
+
+  <div class="row">
+    <input id="codeInput" placeholder="Nhập/dán Số hiệu hoặc Serial..." style="flex:1" onkeydown="if(event.key==='Enter') addItem(this.value,'Nhập tay')">
+    <input id="locInput" value="Kho TT" placeholder="Vị trí hiện tại" style="width:130px">
+    <button class="sec" onclick="addItem(document.getElementById('codeInput').value,'Nhập tay')">Lưu</button>
+  </div>
+
+  <div id="status">Sẵn sàng.</div>
+  <video id="video" playsinline webkit-playsinline autoplay muted></video>
+  <canvas id="cvs" style="display:none"></canvas>
+
+  <table>
+    <thead>
+      <tr>
+        <th>STT</th><th>Số hiệu</th><th>Loại</th><th>Tên tài sản</th><th>Phòng</th>
+        <th>Người QL</th><th>Vị trí</th><th>Kết quả</th><th>Lần</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<script>
+const db = new Map();
+const rows = [];
+let stream = null, scanning = false, timer = null, detector = null, lastNorm = "", lastTs = 0;
+const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+
+const urlInput = document.getElementById("gasUrl");
+urlInput.value = localStorage.getItem("htv_gas_url") || "";
+
+function loadCatalogJsonp() {
+  const base = urlInput.value.trim();
+  if (!base) return alert("Chưa dán link /exec.");
+  localStorage.setItem("htv_gas_url", base);
+  document.getElementById("status").textContent = "Đang nạp danh mục (JSONP)...";
+
+  const cbName = "htvCatalogCb_" + Date.now();
+  const script = document.createElement("script");
+  const timeout = setTimeout(() => {
+    cleanup();
+    document.getElementById("status").textContent = "Nạp danh mục quá hạn/bị chặn login. Dùng nút TSCD/CCDC dự phòng ở trên.";
+  }, 12000);
+
+  function cleanup() {
+    clearTimeout(timeout);
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+  }
+
+  window[cbName] = data => {
+    cleanup();
+    if (!data || !data.ok) {
+      document.getElementById("status").textContent = "Apps Script trả lỗi danh mục.";
+      return;
+    }
+    db.clear();
+    (data.items || []).forEach(x => db.set(norm(x.code), x));
+    document.getElementById("status").textContent = `Đã nạp ${db.size} mã từ Sheets.`;
+  };
+
+  const sep = base.includes("?") ? "&" : "?";
+  script.src = `${base}${sep}action=catalog&callback=${cbName}`;
+  script.onerror = () => {
+    cleanup();
+    document.getElementById("status").textContent = "Không tải được danh mục (kiểm tra Who has access hoặc nạp file .xlsx).";
+  };
+  document.body.appendChild(script);
+}
+
+function loadExcel(file, kind) {
+  if (!file) return;
+  const fr = new FileReader();
+  fr.onload = e => {
+    const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+    const sheetName = kind === "TSCD"
+      ? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
+      : (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
+    const data = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
+    let count = 0;
+    if (kind === "TSCD") {
+      for (let i = 6; i < data.length; i++) {
+        const code = String(data[i][4] || "").trim();
+        if (!code) continue;
+        db.set(norm(code), { code, type: "TSCD", name: String(data[i][5]||"").trim(), dept: String(data[i][10]||"").trim(), owner: String(data[i][11]||"").trim(), loc: String(data[i][12]||"").trim() });
+        count++;
+      }
+    } else {
+      for (let i = 7; i < data.length; i++) {
+        const code = String(data[i][3] || "").trim();
+        const serial = String(data[i][5] || "").trim();
+        if (!code && !serial) continue;
+        const item = { code: code || serial, type: "CCDC", name: String(data[i][4]||"").trim() + (serial ? ` (S/N: ${serial})` : ""), dept: String(data[i][16]||"").trim(), owner: String(data[i][17]||"").trim(), loc: String(data[i][18]||"").trim() };
+        if (code) db.set(norm(code), item);
+        if (serial) db.set(norm(serial), item);
+        count++;
+      }
+    }
+    document.getElementById("status").textContent = `Đã nạp ${count} mục ${kind} (tổng kho: ${db.size}).`;
+  };
+  fr.readAsArrayBuffer(file);
+}
+
+async function toggleCam() {
+  if (scanning) return stopCam();
+  const video = document.getElementById("video");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    video.srcObject = stream;
+    video.style.display = "block";
+    await video.play();
+    scanning = true;
+    document.getElementById("btnCam").textContent = "Tắt Camera";
+    document.getElementById("status").textContent = "Đang quét QR/Barcode...";
+
+    if ("BarcodeDetector" in window) {
+      try { detector = new BarcodeDetector({ formats: ["qr_code","code_128","code_39","ean_13","ean_8","upc_a","data_matrix"] }); }
+      catch (_) { detector = null; }
+    }
+    scanLoop();
+  } catch (e) {
+    document.getElementById("status").textContent = "Lỗi camera (" + e.name + ") — dùng Chụp/Chọn ảnh mã.";
+  }
+}
+
+async function scanLoop() {
+  if (!scanning || !stream) return;
+  const video = document.getElementById("video");
+  const cvs = document.getElementById("cvs");
+  if (video.readyState >= 2 && video.videoWidth > 0) {
+    const w = Math.min(video.videoWidth, 960);
+    const h = Math.round(video.videoHeight * (w / video.videoWidth));
+    cvs.width = w; cvs.height = h;
+    const ctx = cvs.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, w, h);
+
+    let found = "";
+    if (window.jsQR) {
+      const img = ctx.getImageData(0, 0, w, h);
+      const qr = jsQR(img.data, w, h, { inversionAttempts: "attemptBoth" });
+      if (qr && qr.data) found = qr.data.trim();
+    }
+    if (!found && detector) {
+      try {
+        const hits = await detector.detect(cvs);
+        if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim();
+      } catch (_) {}
+    }
+    if (found) {
+      addItem(found, "Camera");
+      stopCam();
+      return;
+    }
+  }
+  timer = setTimeout(scanLoop, 180);
+}
+
+function stopCam() {
+  scanning = false;
+  if (timer) { clearTimeout(timer); timer = null; }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const v = document.getElementById("video");
+  v.srcObject = null; v.style.display = "none";
+  document.getElementById("btnCam").textContent = "Bật Camera QR/Barcode";
+}
+
+async function decodeImg(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = async () => {
+    const cvs = document.getElementById("cvs");
+    const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+    cvs.width = Math.round(img.width * scale);
+    cvs.height = Math.round(img.height * scale);
+    const ctx = cvs.getContext("2d");
+    ctx.drawImage(img, 0, 0, cvs.width, cvs.height);
+    let found = "";
+    if (window.jsQR) {
+      const d = ctx.getImageData(0, 0, cvs.width, cvs.height);
+      const qr = jsQR(d.data, cvs.width, cvs.height, { inversionAttempts: "attemptBoth" });
+      if (qr && qr.data) found = qr.data.trim();
+    }
+    if (!found && window.ZXing) {
+      try {
+        const r = new ZXing.BrowserMultiFormatReader();
+        const res = await r.decodeFromImageUrl(url);
+        if (res) found = res.getText().trim();
+      } catch (_) {}
+    }
+    URL.revokeObjectURL(url);
+    input.value = "";
+    if (found) addItem(found, "Ảnh chụp");
+    else document.getElementById("status").textContent = "Không đọc được mã từ ảnh, hãy nhập tay.";
+  };
+  img.src = url;
+}
+
+function addItem(raw, source) {
+  const code = String(raw || "").trim();
+  const k = norm(code);
+  const now = Date.now();
+  if (!k || (k === lastNorm && now - lastTs < 1500)) return;
+  lastNorm = k; lastTs = now;
+
+  const hit = db.get(k);
+  const loc = document.getElementById("locInput").value.trim() || "Kho TT";
+  const ts = new Date().toISOString().slice(0, 16).replace("T", " ");
+  let item = rows.find(x => norm(x.code) === k);
+
+  if (item) {
+    item.count += 1; item.loc = loc; item.source = source; item.scannedAt = ts;
+    if (hit) { item.type = hit.type; item.name = hit.name; item.dept = hit.dept; item.owner = hit.owner; item.status = "Đã tìm thấy"; }
+  } else {
+    item = { code, type: hit ? hit.type : "CHƯA RÕ", name: hit ? hit.name : "", dept: hit ? hit.dept : "", owner: hit ? hit.owner : "", loc, status: hit ? "Đã tìm thấy" : "Không tìm thấy", source, scannedAt: ts, count: 1 };
+    rows.push(item);
+  }
+  document.getElementById("codeInput").value = "";
+  document.getElementById("status").textContent = `${item.status}: ${code} (${item.type})`;
+  render();
+
+  const gasUrl = urlInput.value.trim();
+  if (gasUrl) {
+    fetch(gasUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(item) }).catch(() => {});
+  }
+}
+
+function render() {
+  document.getElementById("tbody").innerHTML = rows.map((r, i) => `
+    <tr>
+      <td>${i+1}</td><td>${r.code}</td><td>${r.type}</td><td>${r.name}</td><td>${r.dept}</td>
+      <td>${r.owner}</td><td>${r.loc}</td><td>${r.status}</td><td>${r.count}</td>
+    </tr>`).join("");
+}
+
+function exportXlsx() {
+  const headers = ["STT","Số hiệu","Loại tài sản","Tên tài sản","Phòng","Người QL","Vị trí hiện tại","Kết quả","Nguồn","Lúc quét","Số lần quét"];
+  const body = rows.map((r, i) => [i+1, r.code, r.type, r.name, r.dept, r.owner, r.loc, r.status, r.source, r.scannedAt, r.count]);
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...body]);
+  XLSX.utils.book_append_sheet(wb, ws, "Đã kiểm kê");
+  const d = new Date().toISOString().slice(0,10).replace(/-/g,"");
+  const loc = (document.getElementById("locInput").value.trim() || "KHO").replace(/[\\/:*?"<>|]/g,"");
+  XLSX.writeFile(wb, `scan-${loc}-${d}.xlsx`);
+}
+</script>
+</body>
+</html>
