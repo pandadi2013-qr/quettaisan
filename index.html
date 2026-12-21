@@ -176,6 +176,46 @@
       padding: 10px 13px; border-radius: 12px; background: rgba(14, 165, 233, 0.14);
       border: 1px solid rgba(56, 189, 248, 0.32); color: #bae6fd; font-size: 13px; font-weight: 600; margin-bottom: 12px;
     }
+    #status.dup {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+
+    /* Thẻ chi tiết tài sản vừa quét */
+    .detail-card {
+      display: none;
+      margin-bottom: 12px;
+      padding: 13px 14px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.72));
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+    }
+    .detail-card.open { display: block; }
+    .detail-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 8px;
+    }
+    .detail-code { font-size: 15px; font-weight: 900; color: #7dd3fc; }
+    .dup-pill {
+      font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+      background: rgba(251, 191, 36, 0.2); border: 1px solid rgba(251, 191, 36, 0.6); color: #fde68a;
+    }
+    .dup-pill.new {
+      background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7;
+    }
+    .detail-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px; font-size: 12px; margin-bottom: 10px;
+    }
+    .detail-item {
+      padding: 8px 10px; border-radius: 11px;
+      background: rgba(7, 11, 20, 0.55); border: 1px solid rgba(255,255,255,0.08);
+    }
+    .detail-item span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; margin-bottom: 2px; }
+    .detail-loc-val { white-space: pre-line; font-weight: 700; color: #f8fafc; line-height: 1.45; }
+    .update-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     .table-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -192,9 +232,11 @@
     .tbl-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--glass-border); background: rgba(7, 11, 20, 0.55); }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: left; white-space: nowrap; }
+    td.loc-cell { white-space: pre-line; line-height: 1.4; min-width: 150px; }
     th { background: rgba(255,255,255,0.06); color: #cbd5e1; font-weight: 700; position: sticky; top: 0; }
     tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
     tbody tr.selected { background: rgba(244, 63, 94, 0.14); }
+    tbody tr.active-row { outline: 1px solid rgba(56, 189, 248, 0.7); background: rgba(56, 189, 248, 0.12); }
     input[type="checkbox"] { width: 16px; height: 16px; accent-color: #fb7185; cursor: pointer; vertical-align: middle; }
     .hit { color: #34d399; font-weight: 800; }
     .miss { color: #fb7185; font-weight: 800; }
@@ -257,11 +299,34 @@
             onkeydown="handleCodeKey(event)">
           <div class="suggest-box" id="suggestBox"></div>
         </div>
-        <input class="field" id="locInput" value="" placeholder="Vị trí (để trống = lấy Excel)" style="width:185px">
+        <input class="field" id="locInput" value="" placeholder="Vị trí mặc định (trống = Excel)" style="width:205px">
         <button class="btn3d btn-sec" onclick="addScan(document.getElementById('codeInput').value,'Nhập tay')">＋ Thêm</button>
       </div>
 
       <div id="status">Đang tải danh mục TSCD &amp; CCDC từ GitHub...</div>
+
+      <div class="detail-card" id="detailCard">
+        <div class="detail-top">
+          <div class="detail-code" id="detCode">Mã tài sản: —</div>
+          <div class="dup-pill" id="detDup">Chưa có trong danh sách</div>
+        </div>
+        <div class="detail-grid">
+          <div class="detail-item"><span>Loại tài sản</span><strong id="detType">—</strong></div>
+          <div class="detail-item"><span>Tên tài sản</span><strong id="detName">—</strong></div>
+          <div class="detail-item"><span>Phòng</span><strong id="detDept">—</strong></div>
+          <div class="detail-item"><span>Người quản lý</span><strong id="detOwner">—</strong></div>
+          <div class="detail-item" style="grid-column: 1 / -1;">
+            <span>Vị trí / Chỗ đặt hiện tại</span>
+            <div class="detail-loc-val" id="detLoc">—</div>
+          </div>
+        </div>
+        <div class="update-row">
+          <input class="field" id="newLocInput" placeholder="Nhập vị trí mới để ghi gạch đầu dòng thứ 2..." style="flex:1;min-width:210px"
+            onkeydown="if(event.key==='Enter') updateActiveLocation()">
+          <button class="btn3d btn-ok" onclick="updateActiveLocation()">↻ Cập nhật vị trí</button>
+        </div>
+      </div>
+
       <canvas id="cvs" style="display:none"></canvas>
       <div id="h5qTemp" style="display:none"></div>
 
@@ -299,6 +364,7 @@ const db = new Map();
 let catalogList = [];
 let scanRows = [];
 let selectedCodes = new Set();
+let activeCodeNorm = "";
 let suggestMatches = [];
 let suggestIdx = -1;
 
@@ -309,7 +375,12 @@ let detector = null, zxingReader = null, zxingHints = null, h5qScanner = null, l
 
 const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
-const setStatus = msg => { document.getElementById("status").textContent = msg; };
+
+function setStatus(msg, isDup = false) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  el.classList.toggle("dup", Boolean(isDup));
+}
 
 function updateStats() {
   const hits = scanRows.filter(r => r.status === "Đã tìm thấy").length;
@@ -361,6 +432,61 @@ function findLocationCol(rows, headerMaxRow, fallbackIdx) {
     }
   }
   return fallbackIdx;
+}
+
+function formatSecondBulletLoc(currentLoc, newLoc) {
+  const cleanNew = String(newLoc || "").trim().replace(/^[-•]\s*/, "");
+  if (!cleanNew) return currentLoc;
+  const lines = String(currentLoc || "")
+    .split(/\r?\n/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  const firstLine = lines[0] || "Chưa rõ vị trí";
+  return `${firstLine}\n- ${cleanNew}`;
+}
+
+function renderDetailCard(row, isDuplicate = false) {
+  const card = document.getElementById("detailCard");
+  if (!row) { card.classList.remove("open"); return; }
+  card.classList.add("open");
+  document.getElementById("detCode").textContent = `Mã tài sản: ${row.code}`;
+  const pill = document.getElementById("detDup");
+  if (isDuplicate) {
+    pill.textContent = `Đã quét · Có trong danh sách (${row.count} lần)`;
+    pill.classList.remove("new");
+  } else {
+    pill.textContent = "Mới thêm vào danh sách";
+    pill.classList.add("new");
+  }
+  document.getElementById("detType").textContent = row.type || "CHƯA RÕ";
+  document.getElementById("detName").textContent = row.name || "Chưa có trong danh mục";
+  document.getElementById("detDept").textContent = row.dept || "—";
+  document.getElementById("detOwner").textContent = row.owner || "—";
+  document.getElementById("detLoc").textContent = row.loc || "—";
+}
+
+function selectActiveRow(code) {
+  activeCodeNorm = norm(code);
+  const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
+  if (row) renderDetailCard(row, true);
+  render();
+}
+
+function updateActiveLocation() {
+  if (!activeCodeNorm) return alert("Hãy quét hoặc chọn một tài sản trước.");
+  const input = document.getElementById("newLocInput");
+  const newLoc = input.value.trim();
+  if (!newLoc) return alert("Hãy nhập vị trí mới cần cập nhật.");
+  const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
+  if (!row) return;
+
+  row.loc = formatSecondBulletLoc(row.loc, newLoc);
+  row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+  input.value = "";
+  saveScanLocal();
+  render();
+  renderDetailCard(row, true);
+  setStatus(`Đã ghi gạch đầu dòng vị trí mới cho ${row.code}.`, false);
 }
 
 function renderSuggestions(val) {
@@ -507,20 +633,35 @@ function addScan(raw, source) {
 
   const hit = db.get(k);
   const manualLoc = document.getElementById("locInput").value.trim();
-  const loc = manualLoc || (hit && hit.loc ? hit.loc : "Kho TT");
+  const baseLoc = manualLoc || (hit && hit.loc ? hit.loc : "Kho TT");
   const ts = new Date().toISOString().slice(0, 16).replace("T", " ");
+
   let item = scanRows.find(x => norm(x.code) === k);
+  const isDuplicate = Boolean(item);
+
   if (item) {
-    item.count += 1; item.loc = loc; item.source = source; item.scannedAt = ts;
+    item.count += 1;
+    item.source = source;
+    item.scannedAt = ts;
+    if (manualLoc) item.loc = formatSecondBulletLoc(item.loc, manualLoc);
+    else if (!item.loc && baseLoc) item.loc = baseLoc;
     if (hit) { item.type = hit.type; item.name = hit.name; item.dept = hit.dept; item.owner = hit.owner; item.status = "Đã tìm thấy"; }
   } else {
-    item = { code, type: hit ? hit.type : "CHƯA RÕ", name: hit ? hit.name : "", dept: hit ? hit.dept : "", owner: hit ? hit.owner : "", loc, status: hit ? "Đã tìm thấy" : "Không tìm thấy", source, scannedAt: ts, count: 1 };
+    item = { code, type: hit ? hit.type : "CHƯA RÕ", name: hit ? hit.name : "", dept: hit ? hit.dept : "", owner: hit ? hit.owner : "", loc: baseLoc, status: hit ? "Đã tìm thấy" : "Không tìm thấy", source, scannedAt: ts, count: 1 };
     scanRows.push(item);
   }
+
+  activeCodeNorm = k;
   document.getElementById("codeInput").value = "";
   document.getElementById("suggestBox").classList.remove("open");
   saveScanLocal(); render(); updateStats(); triggerFlash(); playBeep(Boolean(hit));
-  setStatus(`${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"} (${loc})`);
+  renderDetailCard(item, isDuplicate);
+
+  if (isDuplicate) {
+    setStatus(`Mã ${code} đã quét và có trong danh sách quét (lần thứ ${item.count}) — ${item.name || "Chưa có trong TSCD/CCDC"}.`, true);
+  } else {
+    setStatus(`${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"} (${item.loc})`, false);
+  }
 }
 
 function toggleRowSelect(code, checked) {
@@ -537,6 +678,10 @@ function deleteSelected() {
   if (!selectedCodes.size) return alert("Hãy tick chọn ít nhất 1 dòng cần xoá.");
   if (!confirm(`Xoá ${selectedCodes.size} dòng đã chọn khỏi danh sách quét?`)) return;
   scanRows = scanRows.filter(r => !selectedCodes.has(norm(r.code)));
+  if (activeCodeNorm && !scanRows.some(r => norm(r.code) === activeCodeNorm)) {
+    activeCodeNorm = "";
+    renderDetailCard(null);
+  }
   selectedCodes.clear(); saveScanLocal(); render(); updateStats(); setStatus("Đã xoá các dòng đã chọn.");
 }
 
@@ -544,11 +689,13 @@ function render() {
   const tbody = document.getElementById("tbody");
   if (!scanRows.length) { tbody.innerHTML = `<tr class="empty-row"><td colspan="12">Chưa có thiết bị nào được quét.</td></tr>`; return; }
   tbody.innerHTML = scanRows.map((r, i) => {
-    const isSel = selectedCodes.has(norm(r.code));
-    return `<tr class="${isSel ? "selected" : ""}">
-      <td><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${esc(r.code)}', this.checked)"></td>
+    const k = norm(r.code);
+    const isSel = selectedCodes.has(k);
+    const isAct = k === activeCodeNorm;
+    return `<tr class="${isSel ? "selected" : ""} ${isAct ? "active-row" : ""}" onclick="selectActiveRow('${esc(r.code)}')">
+      <td onclick="event.stopPropagation()"><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${esc(r.code)}', this.checked)"></td>
       <td>${i+1}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.type)}</td><td>${esc(r.name)}</td>
-      <td>${esc(r.dept)}</td><td>${esc(r.owner)}</td><td>${esc(r.loc)}</td>
+      <td>${esc(r.dept)}</td><td>${esc(r.owner)}</td><td class="loc-cell">${esc(r.loc)}</td>
       <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${esc(r.status)}</td>
       <td>${esc(r.source)}</td><td>${esc(r.scannedAt)}</td><td>${r.count}</td></tr>`;
   }).join("");
@@ -556,7 +703,8 @@ function render() {
 
 function clearScan() {
   if (!confirm("Xoá toàn bộ danh sách quét trên máy?")) return;
-  scanRows = []; selectedCodes.clear(); saveScanLocal(); render(); updateStats(); setStatus("Đã xoá danh sách quét.");
+  scanRows = []; selectedCodes.clear(); activeCodeNorm = ""; renderDetailCard(null);
+  saveScanLocal(); render(); updateStats(); setStatus("Đã xoá danh sách quét.");
 }
 
 function getZxingHints() {
@@ -604,14 +752,12 @@ function makeHighContrastCanvas(srcCvs) {
 }
 
 async function decodeBarcodeFromCanvas(cvs) {
-  // 1) BarcodeDetector
   if (detector) {
     try {
       const hits = await detector.detect(cvs);
       if (hits && hits.length && hits[0].rawValue) return hits[0].rawValue.trim();
     } catch (_) {}
   }
-  // 2) Html5Qrcode file decoder (hỗ trợ 1D tốt trên nhiều máy)
   if (window.Html5Qrcode) {
     try {
       h5qScanner = h5qScanner || new Html5Qrcode("h5qTemp", false);
@@ -623,7 +769,6 @@ async function decodeBarcodeFromCanvas(cvs) {
       }
     } catch (_) {}
   }
-  // 3) ZXing + bản tăng tương phản
   if (window.ZXing) {
     zxingReader = zxingReader || new ZXing.BrowserMultiFormatReader(getZxingHints());
     for (const target of [cvs, makeHighContrastCanvas(cvs)]) {
@@ -759,7 +904,7 @@ function decodeImg(input) {
     }
     URL.revokeObjectURL(url); input.value = "";
     if (found) addScan(found, "Ảnh chụp");
-    else setStatus("Không đọc được mã từ ảnh — hãy kiểm tra dòng trạng thái [BD/H5Q/ZX] hoặc nhập tay.");
+    else setStatus("Không đọc được mã từ ảnh — hãy thử chụp rõ hơn hoặc nhập tay.");
   };
   img.src = url;
 }
