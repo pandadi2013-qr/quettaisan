@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>HTV Kiểm Kê Tài Sản_TTPHTL &amp; Barcode</title>
+  <title>HTV Kiểm Kê Tài Sản_TTPHTL_MQ &amp; Barcode</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -128,7 +129,7 @@
       box-shadow: 0 0 0 999px rgba(0,0,0,0.25); animation: focusPulse 1.8s ease-in-out infinite;
       transition: width 0.2s, height 0.2s;
     }
-    .scan-frame.bar { width: min(86vw, 340px); height: 118px; }
+    .scan-frame.bar { width: min(88vw, 350px); height: 118px; }
     .corner { position: absolute; width: 26px; height: 26px; border-color: #34d399; border-style: solid; filter: drop-shadow(0 0 6px #34d399); }
     .tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 14px; }
     .tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 14px; }
@@ -262,6 +263,7 @@
 
       <div id="status">Đang tải danh mục TSCD &amp; CCDC từ GitHub...</div>
       <canvas id="cvs" style="display:none"></canvas>
+      <div id="h5qTemp" style="display:none"></div>
 
       <div class="table-bar">
         <span id="selInfo">Đã chọn: 0 dòng</span>
@@ -302,8 +304,8 @@ let suggestIdx = -1;
 
 let beepEnabled = localStorage.getItem(BEEP_KEY) !== "0";
 let audioCtx = null;
-let stream = null, scanning = false, scanMode = "qr", loopTimer = null, barLoopTimer = null;
-let detector = null, zxingReader = null, zxingHints = null, lastNorm = "", lastTs = 0;
+let stream = null, scanning = false, scanMode = "qr", loopTimer = null, barLoopTimer = null, barFrames = 0;
+let detector = null, zxingReader = null, zxingHints = null, h5qScanner = null, lastNorm = "", lastTs = 0;
 
 const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
@@ -349,7 +351,6 @@ function triggerFlash() {
   setTimeout(() => f.classList.remove("on"), 180);
 }
 
-/* --- Tự dò cột Vị trí / Chỗ đặt trong Excel --- */
 function findLocationCol(rows, headerMaxRow, fallbackIdx) {
   const keywords = ["vị trí", "vi tri", "chỗ đặt", "cho dat", "nơi đặt", "noi dat", "địa điểm", "dia diem"];
   for (let r = 0; r <= Math.min(headerMaxRow, rows.length - 1); r++) {
@@ -362,20 +363,15 @@ function findLocationCol(rows, headerMaxRow, fallbackIdx) {
   return fallbackIdx;
 }
 
-/* --- Gợi ý kết quả gần đúng khi nhập tay --- */
 function renderSuggestions(val) {
   const box = document.getElementById("suggestBox");
   const q = String(val || "").trim().toLowerCase();
   const qNorm = norm(val);
-  if (!q || !catalogList.length) {
-    box.classList.remove("open"); suggestMatches = []; suggestIdx = -1; return;
-  }
+  if (!q || !catalogList.length) { box.classList.remove("open"); suggestMatches = []; suggestIdx = -1; return; }
   const scored = [];
   for (const item of catalogList) {
-    const codeL = item.code.toLowerCase();
-    const codeN = norm(item.code);
-    const nameL = item.name.toLowerCase();
-    const serialL = (item.serial || "").toLowerCase();
+    const codeL = item.code.toLowerCase(), codeN = norm(item.code);
+    const nameL = item.name.toLowerCase(), serialL = (item.serial || "").toLowerCase();
     let score = 0;
     if (qNorm && codeN.startsWith(qNorm)) score = 100;
     else if (qNorm && codeN.includes(qNorm)) score = 80;
@@ -386,14 +382,12 @@ function renderSuggestions(val) {
   scored.sort((a, b) => b.score - a.score || a.item.code.localeCompare(b.item.code));
   suggestMatches = scored.slice(0, 12).map(s => s.item);
   suggestIdx = suggestMatches.length ? 0 : -1;
-
   if (!suggestMatches.length) { box.classList.remove("open"); return; }
   box.innerHTML = suggestMatches.map((it, i) => `
     <div class="suggest-item ${i === suggestIdx ? "active" : ""}" onmousedown="pickSuggestion(${i})">
       <div class="suggest-code">${esc(it.code)} · ${esc(it.type)}</div>
       <div class="suggest-meta">${esc(it.name || "")} ${it.loc ? "· [" + esc(it.loc) + "]" : ""}</div>
-    </div>
-  `).join("");
+    </div>`).join("");
   box.classList.add("open");
 }
 
@@ -425,7 +419,6 @@ document.addEventListener("click", e => {
   if (!e.target.closest(".search-wrap")) document.getElementById("suggestBox").classList.remove("open");
 });
 
-/* --- IndexedDB & Catalog --- */
 function openCatalogDb() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
@@ -456,18 +449,13 @@ function rebuildCatalogIndex() {
   for (const item of catalogList) {
     const k = norm(item.code);
     if (k && !db.has(k)) db.set(k, item);
-    if (item.serial) {
-      const ks = norm(item.serial);
-      if (ks && !db.has(ks)) db.set(ks, item);
-    }
+    if (item.serial) { const ks = norm(item.serial); if (ks && !db.has(ks)) db.set(ks, item); }
   }
 }
 
 function applyItems(kind, items) {
   catalogList = catalogList.filter(x => x.type !== kind).concat(items);
-  rebuildCatalogIndex();
-  rematchAll();
-  updateStats();
+  rebuildCatalogIndex(); rematchAll(); updateStats();
 }
 
 function parseExcelBuffer(buf, kind) {
@@ -477,33 +465,19 @@ function parseExcelBuffer(buf, kind) {
     : (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
   const data = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
   const items = [];
-
   if (kind === "TSCD") {
     const locCol = findLocationCol(data, 8, 12);
     for (let i = 6; i < data.length; i++) {
       const code = String(data[i][4] || "").trim();
       if (!code) continue;
-      items.push({
-        code, serial: "", type: "TSCD",
-        name: String(data[i][5] || "").trim(),
-        dept: String(data[i][10] || "").trim(),
-        owner: String(data[i][11] || "").trim(),
-        loc: String(data[i][locCol] || "").trim()
-      });
+      items.push({ code, serial: "", type: "TSCD", name: String(data[i][5]||"").trim(), dept: String(data[i][10]||"").trim(), owner: String(data[i][11]||"").trim(), loc: String(data[i][locCol]||"").trim() });
     }
   } else {
     const locCol = findLocationCol(data, 9, 18);
     for (let i = 7; i < data.length; i++) {
-      const code = String(data[i][3] || "").trim();
-      const serial = String(data[i][5] || "").trim();
+      const code = String(data[i][3] || "").trim(), serial = String(data[i][5] || "").trim();
       if (!code && !serial) continue;
-      items.push({
-        code: code || serial, serial, type: "CCDC",
-        name: String(data[i][4] || "").trim() + (serial ? ` (S/N: ${serial})` : ""),
-        dept: String(data[i][16] || "").trim(),
-        owner: String(data[i][17] || "").trim(),
-        loc: String(data[i][locCol] || "").trim()
-      });
+      items.push({ code: code || serial, serial, type: "CCDC", name: String(data[i][4]||"").trim() + (serial ? ` (S/N: ${serial})` : ""), dept: String(data[i][16]||"").trim(), owner: String(data[i][17]||"").trim(), loc: String(data[i][locCol]||"").trim() });
     }
   }
   applyItems(kind, items);
@@ -519,10 +493,7 @@ function loadScanLocal() {
 function rematchAll() {
   scanRows.forEach(r => {
     const hit = db.get(norm(r.code));
-    if (hit) {
-      r.type = hit.type; r.name = hit.name; r.dept = hit.dept; r.owner = hit.owner; r.status = "Đã tìm thấy";
-      if (!r.loc && hit.loc) r.loc = hit.loc;
-    }
+    if (hit) { r.type = hit.type; r.name = hit.name; r.dept = hit.dept; r.owner = hit.owner; r.status = "Đã tìm thấy"; if (!r.loc && hit.loc) r.loc = hit.loc; }
   });
   saveScanLocal(); render();
 }
@@ -552,7 +523,6 @@ function addScan(raw, source) {
   setStatus(`${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"} (${loc})`);
 }
 
-/* --- Chọn dòng & xoá dòng đã chọn --- */
 function toggleRowSelect(code, checked) {
   const k = norm(code);
   if (checked) selectedCodes.add(k); else selectedCodes.delete(k);
@@ -567,37 +537,28 @@ function deleteSelected() {
   if (!selectedCodes.size) return alert("Hãy tick chọn ít nhất 1 dòng cần xoá.");
   if (!confirm(`Xoá ${selectedCodes.size} dòng đã chọn khỏi danh sách quét?`)) return;
   scanRows = scanRows.filter(r => !selectedCodes.has(norm(r.code)));
-  selectedCodes.clear();
-  saveScanLocal(); render(); updateStats();
-  setStatus("Đã xoá các dòng đã chọn.");
+  selectedCodes.clear(); saveScanLocal(); render(); updateStats(); setStatus("Đã xoá các dòng đã chọn.");
 }
 
 function render() {
   const tbody = document.getElementById("tbody");
-  if (!scanRows.length) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="12">Chưa có thiết bị nào được quét.</td></tr>`;
-    return;
-  }
+  if (!scanRows.length) { tbody.innerHTML = `<tr class="empty-row"><td colspan="12">Chưa có thiết bị nào được quét.</td></tr>`; return; }
   tbody.innerHTML = scanRows.map((r, i) => {
     const isSel = selectedCodes.has(norm(r.code));
-    return `
-      <tr class="${isSel ? "selected" : ""}">
-        <td><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${esc(r.code)}', this.checked)"></td>
-        <td>${i+1}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.type)}</td><td>${esc(r.name)}</td>
-        <td>${esc(r.dept)}</td><td>${esc(r.owner)}</td><td>${esc(r.loc)}</td>
-        <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${esc(r.status)}</td>
-        <td>${esc(r.source)}</td><td>${esc(r.scannedAt)}</td><td>${r.count}</td>
-      </tr>`;
+    return `<tr class="${isSel ? "selected" : ""}">
+      <td><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${esc(r.code)}', this.checked)"></td>
+      <td>${i+1}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.type)}</td><td>${esc(r.name)}</td>
+      <td>${esc(r.dept)}</td><td>${esc(r.owner)}</td><td>${esc(r.loc)}</td>
+      <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${esc(r.status)}</td>
+      <td>${esc(r.source)}</td><td>${esc(r.scannedAt)}</td><td>${r.count}</td></tr>`;
   }).join("");
 }
 
 function clearScan() {
   if (!confirm("Xoá toàn bộ danh sách quét trên máy?")) return;
-  scanRows = []; selectedCodes.clear();
-  saveScanLocal(); render(); updateStats(); setStatus("Đã xoá danh sách quét.");
+  scanRows = []; selectedCodes.clear(); saveScanLocal(); render(); updateStats(); setStatus("Đã xoá danh sách quét.");
 }
 
-/* --- ZXing hints & lấy nét/zoom an toàn --- */
 function getZxingHints() {
   if (zxingHints) return zxingHints;
   const hints = new Map();
@@ -622,18 +583,63 @@ async function applyCameraFocus(track) {
     const caps = track.getCapabilities();
     const adv = {};
     if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) adv.focusMode = "continuous";
-    if (caps.zoom && typeof caps.zoom.min === "number") {
-      adv.zoom = Math.min(caps.zoom.max || 2, Math.max(caps.zoom.min, 1.5));
-    }
     if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] });
   } catch (_) {}
 }
 
-/* --- Hai chế độ quét tách biệt: QR (jsQR) và Barcode 1D (BarcodeDetector + ZXing TRY_HARDER) --- */
+function makeHighContrastCanvas(srcCvs) {
+  const out = document.createElement("canvas");
+  out.width = srcCvs.width; out.height = srcCvs.height;
+  const ctx = out.getContext("2d");
+  ctx.drawImage(srcCvs, 0, 0);
+  const img = ctx.getImageData(0, 0, out.width, out.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const v = g > 138 ? 255 : 0;
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  return out;
+}
+
+async function decodeBarcodeFromCanvas(cvs) {
+  // 1) BarcodeDetector
+  if (detector) {
+    try {
+      const hits = await detector.detect(cvs);
+      if (hits && hits.length && hits[0].rawValue) return hits[0].rawValue.trim();
+    } catch (_) {}
+  }
+  // 2) Html5Qrcode file decoder (hỗ trợ 1D tốt trên nhiều máy)
+  if (window.Html5Qrcode) {
+    try {
+      h5qScanner = h5qScanner || new Html5Qrcode("h5qTemp", false);
+      const blob = await new Promise(res => cvs.toBlob(res, "image/png"));
+      if (blob) {
+        const file = new File([blob], "frame.png", { type: "image/png" });
+        const txt = await h5qScanner.scanFile(file, false);
+        if (txt) return String(txt).trim();
+      }
+    } catch (_) {}
+  }
+  // 3) ZXing + bản tăng tương phản
+  if (window.ZXing) {
+    zxingReader = zxingReader || new ZXing.BrowserMultiFormatReader(getZxingHints());
+    for (const target of [cvs, makeHighContrastCanvas(cvs)]) {
+      try {
+        const res = await zxingReader.decodeFromCanvas(target);
+        if (res && res.getText) return res.getText().trim();
+      } catch (_) {}
+    }
+  }
+  return "";
+}
+
 async function toggleCam(mode) {
   if (scanning && scanMode === mode) return stopCam();
   if (scanning) stopCam();
-  scanMode = mode;
+  scanMode = mode; barFrames = 0;
 
   if (beepEnabled && !audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
   const video = document.getElementById("video");
@@ -649,34 +655,29 @@ async function toggleCam(mode) {
 
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false
     });
     video.srcObject = stream;
     await video.play();
     await applyCameraFocus(stream.getVideoTracks()[0]);
-
     scanning = true;
+
+    const hasBD = "BarcodeDetector" in window;
+    const hasH5Q = Boolean(window.Html5Qrcode);
+    const hasZX = Boolean(window.ZXing);
+
     if (mode === "barcode") {
-      btnBar.classList.add("on");
-      btnBar.textContent = "⏹️ Tắt Barcode";
-      setStatus("Đang quét Barcode 1D (dải ngang + TRY_HARDER)...");
-      if ("BarcodeDetector" in window) {
-        try {
-          detector = new BarcodeDetector({
-            formats: ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar"]
-          });
-        } catch (_) { detector = null; }
+      btnBar.classList.add("on"); btnBar.textContent = "⏹️ Tắt Barcode";
+      if (hasBD) {
+        try { detector = new BarcodeDetector({ formats: ["code_128","code_39","code_93","ean_13","ean_8","upc_a","upc_e","itf","codabar"] }); } catch (_) { detector = null; }
       }
-      zxingReader = zxingReader || new ZXing.BrowserMultiFormatReader(getZxingHints());
+      setStatus(`Barcode 1D [BD:${hasBD?"OK":"NO"} | H5Q:${hasH5Q?"OK":"NO"} | ZX:${hasZX?"OK":"NO"}] — giữ vạch ngang vào khung...`);
       scanLoopBarcode();
     } else {
-      btnQr.classList.add("on");
-      btnQr.textContent = "⏹️ Tắt QR";
+      btnQr.classList.add("on"); btnQr.textContent = "⏹️ Tắt QR";
+      if (hasBD) { try { detector = new BarcodeDetector({ formats: ["qr_code","data_matrix"] }); } catch (_) { detector = null; } }
       setStatus("Đang quét QR Code...");
-      if ("BarcodeDetector" in window) {
-        try { detector = new BarcodeDetector({ formats: ["qr_code", "data_matrix"] }); } catch (_) { detector = null; }
-      }
       scanLoopQr();
     }
   } catch (e) {
@@ -687,26 +688,15 @@ async function toggleCam(mode) {
 
 async function scanLoopQr() {
   if (!scanning || scanMode !== "qr" || !stream) return;
-  const video = document.getElementById("video");
-  const cvs = document.getElementById("cvs");
+  const video = document.getElementById("video"), cvs = document.getElementById("cvs");
   if (video.readyState >= 2 && video.videoWidth > 0) {
-    const w = Math.min(video.videoWidth, 960);
-    const h = Math.round(video.videoHeight * (w / video.videoWidth));
+    const w = Math.min(video.videoWidth, 960), h = Math.round(video.videoHeight * (w / video.videoWidth));
     cvs.width = w; cvs.height = h;
     const ctx = cvs.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(video, 0, 0, w, h);
-
     let found = "";
-    if (window.jsQR) {
-      const qr = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
-      if (qr && qr.data) found = qr.data.trim();
-    }
-    if (!found && detector) {
-      try {
-        const hits = await detector.detect(cvs);
-        if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim();
-      } catch (_) {}
-    }
+    if (window.jsQR) { const qr = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" }); if (qr && qr.data) found = qr.data.trim(); }
+    if (!found && detector) { try { const hits = await detector.detect(cvs); if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim(); } catch (_) {} }
     if (found) { addScan(found, "QR Camera"); stopCam(); return; }
   }
   loopTimer = setTimeout(scanLoopQr, 140);
@@ -714,46 +704,28 @@ async function scanLoopQr() {
 
 async function scanLoopBarcode() {
   if (!scanning || scanMode !== "barcode" || !stream) return;
-  const video = document.getElementById("video");
-  const cvs = document.getElementById("cvs");
+  const video = document.getElementById("video"), cvs = document.getElementById("cvs");
   if (video.readyState >= 2 && video.videoWidth > 0) {
+    barFrames++;
     const vw = video.videoWidth, vh = video.videoHeight;
     const ctx = cvs.getContext("2d", { willReadFrequently: true });
-    let found = "";
-
-    const sw = Math.round(vw * 0.92), sh = Math.round(vh * 0.34);
+    const sw = Math.round(vw * 0.94), sh = Math.round(vh * 0.36);
     const sx = Math.round((vw - sw) / 2), sy = Math.round((vh - sh) / 2);
     cvs.width = Math.min(sw, 1280); cvs.height = Math.min(sh, 420);
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cvs.width, cvs.height);
 
-    if (detector) {
-      try {
-        const hits = await detector.detect(cvs);
-        if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim();
-      } catch (_) {}
-    }
-    if (!found && window.ZXing && zxingReader) {
-      try {
-        const res = await zxingReader.decodeFromCanvas(cvs);
-        if (res && res.getText) found = res.getText().trim();
-      } catch (_) {}
-    }
-
-    if (!found) {
-      cvs.width = Math.min(vw, 1024);
-      cvs.height = Math.round(vh * (cvs.width / vw));
+    let found = await decodeBarcodeFromCanvas(cvs);
+    if (!found && barFrames % 3 === 0) {
+      cvs.width = Math.min(vw, 960); cvs.height = Math.round(vh * (cvs.width / vw));
       ctx.drawImage(video, 0, 0, cvs.width, cvs.height);
-      if (detector) {
-        try {
-          const hits = await detector.detect(cvs);
-          if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim();
-        } catch (_) {}
-      }
+      found = await decodeBarcodeFromCanvas(cvs);
     }
-
     if (found) { addScan(found, "Barcode"); stopCam(); return; }
+    if (barFrames % 6 === 0) {
+      setStatus(`Đang dò Barcode 1D (${vw}x${vh}, khung #${barFrames}) — nếu vẫn trượt hãy bấm Chụp ảnh mã.`);
+    }
   }
-  barLoopTimer = setTimeout(scanLoopBarcode, 130);
+  barLoopTimer = setTimeout(scanLoopBarcode, 260);
 }
 
 function stopCam() {
@@ -764,8 +736,7 @@ function stopCam() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   const video = document.getElementById("video"); video.srcObject = null;
   document.getElementById("camBox").style.display = "none";
-  const btnQr = document.getElementById("btnQr");
-  const btnBar = document.getElementById("btnBar");
+  const btnQr = document.getElementById("btnQr"), btnBar = document.getElementById("btnBar");
   btnQr.classList.remove("on"); btnQr.textContent = "▦ Quét QR";
   btnBar.classList.remove("on"); btnBar.textContent = "▮▯ Quét Barcode";
 }
@@ -781,23 +752,14 @@ function decodeImg(input) {
     ctx.drawImage(img, 0, 0, cvs.width, cvs.height);
 
     let found = "";
-    if (window.jsQR) {
-      const qr = jsQR(ctx.getImageData(0, 0, cvs.width, cvs.height).data, cvs.width, cvs.height, { inversionAttempts: "attemptBoth" });
-      if (qr && qr.data) found = qr.data.trim();
-    }
-    if (!found && detector) {
-      try { const hits = await detector.detect(cvs); if (hits && hits.length && hits[0].rawValue) found = hits[0].rawValue.trim(); } catch (_) {}
-    }
-    if (!found && window.ZXing) {
-      try {
-        zxingReader = zxingReader || new ZXing.BrowserMultiFormatReader(getZxingHints());
-        const res = await zxingReader.decodeFromImageUrl(url);
-        if (res) found = res.getText().trim();
-      } catch (_) {}
+    if (window.jsQR) { const qr = jsQR(ctx.getImageData(0, 0, cvs.width, cvs.height).data, cvs.width, cvs.height, { inversionAttempts: "attemptBoth" }); if (qr && qr.data) found = qr.data.trim(); }
+    if (!found) found = await decodeBarcodeFromCanvas(cvs);
+    if (!found && window.Html5Qrcode) {
+      try { h5qScanner = h5qScanner || new Html5Qrcode("h5qTemp", false); found = String(await h5qScanner.scanFile(file, false) || "").trim(); } catch (_) {}
     }
     URL.revokeObjectURL(url); input.value = "";
     if (found) addScan(found, "Ảnh chụp");
-    else setStatus("Không đọc được mã từ ảnh, hãy thử chụp rõ hơn hoặc nhập tay.");
+    else setStatus("Không đọc được mã từ ảnh — hãy kiểm tra dòng trạng thái [BD/H5Q/ZX] hoặc nhập tay.");
   };
   img.src = url;
 }
