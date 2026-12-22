@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>HTV Kiểm Kê Tài Sản _TTPHTL_MQ &amp; Barcode</title>
+  <title>HTV Kiểm Kê Tài Sản — 3D QR &amp; Barcode</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -344,19 +344,37 @@ let audioCtx = null;
 let stream = null, scanning = false, busy = false, scanMode = "qr", loopTimer = null, frameCount = 0;
 let detector = null, lastNorm = "", lastTs = 0;
 
+let wasmPrepare = null;
 let wasmReadBarcodes = null;
-let wasmReady = false;
+let wasmState = "loading";
 
 (async function initWasmReader() {
-  try {
-    const mod = await import("https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/reader/+esm");
-    if (typeof mod.readBarcodes === "function") {
-      wasmReadBarcodes = mod.readBarcodes;
-      wasmReady = true;
-    }
-  } catch (_) {
-    wasmReady = false;
+  const candidates = [
+    "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/reader/+esm",
+    "https://esm.sh/zxing-wasm@3.1.8/reader"
+  ];
+  for (const url of candidates) {
+    try {
+      const mod = await import(url);
+      if (typeof mod.readBarcodes === "function") {
+        wasmReadBarcodes = mod.readBarcodes;
+        wasmPrepare = mod.prepareZXingModule || null;
+        if (wasmPrepare) {
+          wasmPrepare({
+            overrides: {
+              locateFile: (path, prefix) =>
+                path.endsWith(".wasm")
+                  ? `https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/reader/${path}`
+                  : `${prefix}${path}`
+            }
+          });
+        }
+        wasmState = "ready";
+        return;
+      }
+    } catch (_) {}
   }
+  wasmState = "fallback";
 })();
 
 const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
@@ -681,24 +699,23 @@ async function applyCameraFocus(track) {
 }
 
 async function decodeImageDataFast(imageData, mode) {
-  // 1) Android/Chrome native BarcodeDetector
   if (detector) {
     try {
       const hits = await detector.detect(imageData);
       if (hits && hits.length && hits[0].rawValue) return hits[0].rawValue.trim();
     } catch (_) {}
   }
-  // 2) ZXing-WASM (nhanh trên iOS Safari & fallback)
-  if (wasmReady && wasmReadBarcodes) {
+
+  if (wasmReadBarcodes) {
     try {
       const opts = mode === "qr"
-        ? { formats: ["QRCode", "DataMatrix"], tryHarder: true, tryRotate: true }
-        : { formats: ["LinearCodes"], tryHarder: true, tryRotate: true };
+        ? { formats: ["QRCode", "MicroQRCode", "RMQRCode", "DataMatrix"], tryHarder: true, tryRotate: true, tryDownscale: true, maxNumberOfSymbols: 1 }
+        : { formats: ["AllLinear"], tryHarder: true, tryRotate: true, tryInvert: true, maxNumberOfSymbols: 1 };
       const res = await wasmReadBarcodes(imageData, opts);
       if (res && res.length && res[0].text) return res[0].text.trim();
     } catch (_) {}
   }
-  // 3) jsQR dự phòng cho QR
+
   if (mode === "qr" && window.jsQR) {
     const qr = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
     if (qr && qr.data) return qr.data.trim();
@@ -740,14 +757,14 @@ window.toggleCam = async function(mode) {
       } catch (_) { detector = null; }
     } else detector = null;
 
-    const engineLabel = detector ? "BarcodeDetector" : (wasmReady ? "ZXing-WASM" : "jsQR");
+    const engineLabel = detector ? "BarcodeDetector" : (wasmState === "ready" ? "ZXing-WASM" : "jsQR");
     if (mode === "barcode") {
       btnBar.classList.add("on"); btnBar.textContent = "⏹️ Tắt Barcode";
-      setStatus(`Đang quét Barcode (${engineLabel}) — giữ dải ngang vào khung...`);
+      setStatus(`Đang quét Barcode (${engineLabel}, WASM: ${wasmState}) — giữ dải ngang vào khung...`);
       loopTimer = setTimeout(scanLoop, 90);
     } else {
       btnQr.classList.add("on"); btnQr.textContent = "⏹️ Tắt QR";
-      setStatus(`Đang quét QR Code (${engineLabel})...`);
+      setStatus(`Đang quét QR Code (${engineLabel}, WASM: ${wasmState})...`);
       loopTimer = setTimeout(scanLoop, 90);
     }
   } catch (e) {
@@ -766,32 +783,49 @@ async function scanLoop() {
       try {
         const vw = video.videoWidth, vh = video.videoHeight;
         const ctx = cvs.getContext("2d", { willReadFrequently: true });
-        let sx = 0, sy = 0, sw = vw, sh = vh, tw = 960, th = Math.round(vh * (960 / vw));
+        let found = "";
 
         if (scanMode === "barcode") {
-          sw = Math.round(vw * 0.94); sh = Math.round(vh * 0.36);
-          sx = Math.round((vw - sw) / 2); sy = Math.round((vh - sh) / 2);
-          tw = Math.min(sw, 1280); th = Math.min(sh, 420);
+          const bands = [0.5, 0.25, 0.75];
+          const cy = bands[frameCount % bands.length];
+          const sw = Math.round(vw * 0.96);
+          const sh = Math.round(vh * 0.34);
+          const sx = Math.round((vw - sw) / 2);
+          const sy = Math.max(0, Math.min(vh - sh, Math.round(vh * cy - sh / 2)));
+          const tw = Math.min(sw, 1280);
+          const th = Math.max(180, Math.min(sh, 420));
+          cvs.width = tw; cvs.height = th;
+          ctx.drawImage(video, sx, sy, sw, sh, 0, 0, tw, th);
+          found = await decodeImageDataFast(ctx.getImageData(0, 0, tw, th), "barcode");
+
+          if (!found && frameCount % 4 === 0) {
+            const fw = Math.min(vw, 1280), fh = Math.round(vh * (fw / vw));
+            cvs.width = fw; cvs.height = fh;
+            ctx.drawImage(video, 0, 0, fw, fh);
+            found = await decodeImageDataFast(ctx.getImageData(0, 0, fw, fh), "barcode");
+          }
         } else {
           const side = Math.round(Math.min(vw, vh) * 0.72);
-          sx = Math.round((vw - side) / 2); sy = Math.round((vh - side) / 2);
-          sw = side; sh = side; tw = 720; th = 720;
+          const sx = Math.round((vw - side) / 2), sy = Math.round((vh - side) / 2);
+          cvs.width = 720; cvs.height = 720;
+          ctx.drawImage(video, sx, sy, side, side, 0, 0, 720, 720);
+          found = await decodeImageDataFast(ctx.getImageData(0, 0, 720, 720), "qr");
         }
-        cvs.width = tw; cvs.height = th;
-        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, tw, th);
-        const imgData = ctx.getImageData(0, 0, tw, th);
-        const found = await decodeImageDataFast(imgData, scanMode);
+
         if (found) {
           window.addScan(found, scanMode === "qr" ? "QR Camera" : "Barcode");
           stopCam();
           return;
+        }
+        if (frameCount % 12 === 0) {
+          setStatus(`Đang dò ${scanMode === "qr" ? "QR" : "Barcode"} (WASM: ${wasmState}, khung #${frameCount}) — đưa sát tem hoặc bấm Chụp ảnh mã.`);
         }
       } finally {
         busy = false;
       }
     }
   }
-  loopTimer = setTimeout(scanLoop, 110);
+  loopTimer = setTimeout(scanLoop, 100);
 }
 
 function stopCam() {
@@ -810,16 +844,30 @@ window.decodeImg = function(input) {
   const url = URL.createObjectURL(file); const img = new Image();
   img.onload = async () => {
     const cvs = document.getElementById("cvs");
-    const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-    cvs.width = Math.round(img.width * scale); cvs.height = Math.round(img.height * scale);
     const ctx = cvs.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, cvs.width, cvs.height);
-    const imgData = ctx.getImageData(0, 0, cvs.width, cvs.height);
-    let found = await decodeImageDataFast(imgData, "qr");
-    if (!found) found = await decodeImageDataFast(imgData, "barcode");
+    let found = "";
+
+    const crops = [
+      [0, 0, img.width, img.height],
+      [0, 0, img.width * 0.55, img.height],
+      [0, 0, img.width * 0.35, img.height * 0.65],
+      [img.width * 0.1, img.height * 0.25, img.width * 0.35, img.height * 0.6]
+    ];
+
+    for (const [sx, sy, sw, sh] of crops) {
+      const scale = Math.min(1, 1800 / Math.max(sw, sh));
+      const tw = Math.max(1, Math.round(sw * scale));
+      const th = Math.max(1, Math.round(sh * scale));
+      cvs.width = tw; cvs.height = th;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+      const data = ctx.getImageData(0, 0, tw, th);
+      found = await decodeImageDataFast(data, "barcode") || await decodeImageDataFast(data, "qr");
+      if (found) break;
+    }
+
     URL.revokeObjectURL(url); input.value = "";
     if (found) window.addScan(found, "Ảnh chụp");
-    else setStatus("Không đọc được mã từ ảnh — hãy thử chụp rõ hơn hoặc nhập tay.");
+    else setStatus(`Không đọc được mã từ ảnh (WASM: ${wasmState}) — hãy crop sát tem rồi thử lại.`);
   };
   img.src = url;
 };
