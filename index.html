@@ -710,7 +710,7 @@ async function decodeImageDataFast(imageData, mode) {
     try {
       const opts = mode === "qr"
         ? { formats: ["QRCode", "MicroQRCode", "RMQRCode", "DataMatrix"], tryHarder: true, tryRotate: true, tryDownscale: true, maxNumberOfSymbols: 1 }
-        : { formats: ["AllLinear"], tryHarder: true, tryRotate: true, tryInvert: true, maxNumberOfSymbols: 1 };
+        : { formats: ["AllLinear"], tryHarder: true, tryRotate: true, tryInvert: false, maxNumberOfSymbols: 1 };
       const res = await wasmReadBarcodes(imageData, opts);
       if (res && res.length && res[0].text) return res[0].text.trim();
     } catch (_) {}
@@ -783,6 +783,7 @@ async function scanLoop() {
       try {
         const vw = video.videoWidth, vh = video.videoHeight;
         const ctx = cvs.getContext("2d", { willReadFrequently: true });
+        ctx.imageSmoothingEnabled = false;
         let found = "";
 
         if (scanMode === "barcode") {
@@ -849,17 +850,23 @@ window.decodeImg = function(input) {
 
     const crops = [
       [0, 0, img.width, img.height],
+      [img.width * 0.15, img.height * 0.25, img.width * 0.7, img.height * 0.22],
+      [img.width * 0.2, img.height * 0.65, img.width * 0.65, img.height * 0.22],
       [0, 0, img.width * 0.55, img.height],
       [0, 0, img.width * 0.35, img.height * 0.65],
       [img.width * 0.1, img.height * 0.25, img.width * 0.35, img.height * 0.6]
     ];
 
     for (const [sx, sy, sw, sh] of crops) {
-      const scale = Math.min(1, 1800 / Math.max(sw, sh));
-      const tw = Math.max(1, Math.round(sw * scale));
-      const th = Math.max(1, Math.round(sh * scale));
+      const rx = Math.max(0, Math.round(sx)), ry = Math.max(0, Math.round(sy));
+      const rw = Math.max(1, Math.min(img.width - rx, Math.round(sw)));
+      const rh = Math.max(1, Math.min(img.height - ry, Math.round(sh)));
+      const scale = Math.min(1.5, 1800 / Math.max(rw, rh));
+      const tw = Math.max(1, Math.round(rw * scale));
+      const th = Math.max(1, Math.round(rh * scale));
       cvs.width = tw; cvs.height = th;
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, rx, ry, rw, rh, 0, 0, tw, th);
       const data = ctx.getImageData(0, 0, tw, th);
       found = await decodeImageDataFast(data, "barcode") || await decodeImageDataFast(data, "qr");
       if (found) break;
