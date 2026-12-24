@@ -232,6 +232,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: #fb7185; curso
 <button class="btn3d btn-sec" onclick="downloadRepoFile('ccdc.xlsx')">⬇️ Tải CCDC.xlsx</button>
 <button class="btn3d btn-sec" onclick="document.getElementById('xlsxPick').click()">📂 Nạp Excel</button>
 <input type="file" id="xlsxPick" accept=".xlsx,.xls" multiple style="display:none" onchange="importLocalExcel(this)">
+<button class="btn3d btn-sec" onclick="syncRepoNow()">🔄 Đồng bộ lại</button>
 <button class="btn3d btn-warn" onclick="clearScan()">🗑️ Xoá tất cả</button>
 </div>
 <div id="camBox">
@@ -360,6 +361,10 @@ function setStatus(msg, isDup = false) {
 const el = document.getElementById("status");
 el.textContent = msg;
 el.classList.toggle("dup", Boolean(isDup));
+}
+function setBadge(text) {
+const el = document.getElementById("repoBadge");
+if (el) el.textContent = text;
 }
 function updateStats() {
 const hits = scanRows.filter(r => r.status === "Đã tìm thấy").length;
@@ -521,12 +526,10 @@ req.onerror = () => reject(req.error);
 });
 }
 async function saveLocalCache(kind, items) {
+try { localStorage.setItem(⁠${SCAN_KEY}_cat_${kind}⁠, JSON.stringify(items)); } catch () {}
 try {
 const idb = await openCatalogDb();
 idb.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(items, kind);
-} catch () {}
-try {
-localStorage.setItem(⁠${SCAN_KEY}_cat_${kind}⁠, JSON.stringify(items));
 } catch () {}
 }
 async function loadLocalCache() {
@@ -602,7 +605,7 @@ reader.onload = e => {
 try {
 parseExcelBuffer(e.target.result, kind);
 loaded++;
-document.getElementById("repoBadge").textContent = "Đã nạp Excel";
+setBadge("Đã nạp Excel");
 setStatus(⁠Đã nạp ${loaded}/${files.length} file Excel (${file.name}) — kho: ${catalogList.length} mục.⁠);
 } catch (err) {
 setStatus(⁠Lỗi đọc ${file.name}: ${err.message}⁠);
@@ -869,17 +872,14 @@ function getRepoCandidates(fileName) {
 const host = location.hostname || "";
 const owner = host.endsWith(".github.io") ? host.replace(".github.io", "") : "";
 const basePath = location.pathname.replace(/[^/]+$/, "");
-const list = [
-⁠./${fileName}⁠,
-⁠${basePath}${fileName}⁠
-];
+const list = [⁠./${fileName}⁠, ⁠${basePath}${fileName}⁠];
 if (owner) {
 list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/main/${fileName}⁠);
 list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/master/${fileName}⁠);
 }
 return [...new Set(list)];
 }
-function xhrFetch(url, responseType = "arraybuffer", ms = 5000) {
+function fetchFile(url, responseType = "arraybuffer", ms = 5000) {
 return new Promise((resolve, reject) => {
 const xhr = new XMLHttpRequest();
 xhr.open("GET", url, true);
@@ -899,7 +899,7 @@ const candidates = getRepoCandidates(fileName);
 let lastErr = "404";
 for (const url of candidates) {
 try {
-return await xhrFetch(url, responseType, ms);
+return await fetchFile(url, responseType, ms);
 } catch (e) {
 lastErr = (e && e.message) || "lỗi mạng";
 }
@@ -987,26 +987,45 @@ const d = new Date().toISOString().slice(0,10).replace(/-/g,"");
 const loc = (document.getElementById("locInput").value.trim() || "KHO").replace(/[\/:*?"<>|]/g,"");
 XLSX.writeFile(wb, ⁠scan-${loc}-${d}.xlsx⁠);
 }
-async function initSharedCatalog() {
-try { await Promise.race([loadLocalCache(), new Promise(r => setTimeout(r, 1000))]); } catch (_) {}
-if (catalogList.length) {
+let isSyncing = false;
+async function syncRepoNow() {
+if (isSyncing) return;
+isSyncing = true;
+setBadge("Đang đồng bộ...");
+setStatus("Đang đồng bộ danh mục TSCD & CCDC...");
+const guard = setTimeout(() => {
+if (!isSyncing) return;
+isSyncing = false;
 updateStats();
-document.getElementById("repoBadge").textContent = "Đang dùng cache máy";
-setStatus(⁠Đang đồng bộ kho (${catalogList.length} mục cache)...⁠);
+if (catalogList.length) {
+setBadge("Cache máy");
+setStatus(⁠Quá giờ đồng bộ — đang dùng cache máy (${catalogList.length} mục).⁠);
+} else {
+setBadge("Chưa kết nối");
+setStatus('Không đồng bộ được kho — bấm "Nạp Excel" hoặc vẫn quét/nhập tay được.');
 }
+}, 7500);
 let loadedRepo = 0;
 const failedFiles = [];
-const syncTask = (async () => {
-for (const [kind, jsonName, xlsxName] of [["TSCD","tscd_cache.json","tscd.xlsx"],["CCDC","ccdc_cache.json","ccdc.xlsx"]]) {
+try {
+for (const [kind, jsonName, xlsxName] of [
+["TSCD", "tscd_cache.json", "tscd.xlsx"],
+["CCDC", "ccdc_cache.json", "ccdc.xlsx"]
+]) {
 let okKind = false;
 try {
-const rawJson = await fetchFirstAvailable(jsonName, "text", 3500);
+const rawJson = await fetchFirstAvailable(jsonName, "text", 3000);
 const arr = JSON.parse(rawJson);
-if (Array.isArray(arr) && arr.length) { applyItems(kind, arr); loadedRepo++; okKind = true; }
+if (Array.isArray(arr) && arr.length) {
+applyItems(kind, arr);
+saveLocalCache(kind, arr).catch(() => {});
+loadedRepo++;
+okKind = true;
+}
 } catch (_) {}
-if (!okKind) {
+if (!okKind && typeof XLSX !== "undefined") {
 try {
-const buf = await fetchFirstAvailable(xlsxName, "arraybuffer", 6000);
+const buf = await fetchFirstAvailable(xlsxName, "arraybuffer", 5000);
 parseExcelBuffer(buf, kind);
 loadedRepo++;
 okKind = true;
@@ -1015,19 +1034,30 @@ failedFiles.push(⁠${xlsxName} (${e.message})⁠);
 }
 }
 }
-})();
-await Promise.race([syncTask, new Promise(r => setTimeout(r, 8500))]);
+} finally {
+clearTimeout(guard);
+isSyncing = false;
+}
 updateStats();
 if (loadedRepo) {
-document.getElementById("repoBadge").textContent = "Đã đồng bộ GitHub";
+setBadge("Đã đồng bộ");
 setStatus(⁠Sẵn sàng — kho đối chiếu: ${catalogList.length} mục.⁠ + (failedFiles.length ? ⁠ Thiếu/lỗi: ${failedFiles.join(", ")}.⁠ : ""));
 } else if (catalogList.length) {
-document.getElementById("repoBadge").textContent = "Cache offline";
+setBadge("Cache offline");
 setStatus(⁠Dùng cache máy (${catalogList.length} mục) — không tải được file mới: ${failedFiles.join(", ")}.⁠);
 } else {
-document.getElementById("repoBadge").textContent = "Chưa có dữ liệu";
+setBadge("Chưa có dữ liệu");
 setStatus(⁠Không kết nối được kho (${failedFiles.join(", ") || "kiểm tra tscd.xlsx / ccdc.xlsx"}) — bấm "Nạp Excel" hoặc vẫn quét/nhập tay được.⁠);
 }
+}
+async function initSharedCatalog() {
+try { await Promise.race([loadLocalCache(), new Promise(r => setTimeout(r, 900))]); } catch (_) {}
+updateStats();
+if (catalogList.length) {
+setBadge("Cache máy");
+setStatus(⁠Đã nạp ${catalogList.length} mục từ cache — đang kiểm tra bản mới...⁠);
+}
+await syncRepoNow();
 }
 updateBeepBtn();
 loadScanLocal();
