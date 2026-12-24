@@ -882,7 +882,8 @@ return [...new Set(list)];
 function fetchFile(url, responseType = "arraybuffer", ms = 5000) {
 return new Promise((resolve, reject) => {
 const xhr = new XMLHttpRequest();
-xhr.open("GET", url, true);
+const sep = url.indexOf("?") === -1 ? "?" : "&";
+xhr.open("GET", ⁠${url}${sep}t=${Date.now()}⁠, true);
 xhr.responseType = responseType;
 xhr.timeout = ms;
 xhr.onload = () => {
