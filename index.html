@@ -230,6 +230,8 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: #fb7185; curso
 <button class="btn3d btn-ok" onclick="exportXlsx()">📥 Xuất .xlsx</button>
 <button class="btn3d btn-sec" onclick="downloadRepoFile('tscd.xlsx')">⬇️ Tải TSCD.xlsx</button>
 <button class="btn3d btn-sec" onclick="downloadRepoFile('ccdc.xlsx')">⬇️ Tải CCDC.xlsx</button>
+<button class="btn3d btn-sec" onclick="document.getElementById('xlsxPick').click()">📂 Nạp Excel</button>
+<input type="file" id="xlsxPick" accept=".xlsx,.xls" multiple style="display:none" onchange="importLocalExcel(this)">
 <button class="btn3d btn-warn" onclick="clearScan()">🗑️ Xoá tất cả</button>
 </div>
 <div id="camBox">
@@ -519,8 +521,10 @@ req.onerror = () => reject(req.error);
 });
 }
 async function saveLocalCache(kind, items) {
+try {
 const idb = await openCatalogDb();
 idb.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(items, kind);
+} catch (_) {}
 }
 async function loadLocalCache() {
 const idb = await openCatalogDb();
@@ -574,6 +578,28 @@ items.push({ code: code || serial, serial, type: "CCDC", name: String(data[i][4]
 }
 applyItems(kind, items);
 saveLocalCache(kind, items).catch(() => {});
+}
+function importLocalExcel(input) {
+const files = Array.from(input.files || []);
+if (!files.length) return;
+let loaded = 0;
+files.forEach(file => {
+const nameL = file.name.toLowerCase();
+const kind = nameL.includes("ccdc") ? "CCDC" : "TSCD";
+const reader = new FileReader();
+reader.onload = e => {
+try {
+parseExcelBuffer(e.target.result, kind);
+loaded++;
+document.getElementById("repoBadge").textContent = "Đã nạp Excel";
+setStatus(⁠Đã nạp ${loaded}/${files.length} file Excel (${file.name}) — kho: ${catalogList.length} mục.⁠);
+} catch (err) {
+setStatus(⁠Lỗi đọc ${file.name}: ${err.message}⁠);
+}
+};
+reader.readAsArrayBuffer(file);
+});
+input.value = "";
 }
 function saveScanLocal() { try { localStorage.setItem(SCAN_KEY, JSON.stringify(scanRows)); } catch () {} }
 function loadScanLocal() {
@@ -842,7 +868,7 @@ list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/maste
 }
 return [...new Set(list)];
 }
-async function fetchWithTimeout(url, ms = 7000) {
+async function fetchWithTimeout(url, ms = 4000) {
 const ctrl = new AbortController();
 const t = setTimeout(() => ctrl.abort(), ms);
 try {
@@ -851,7 +877,7 @@ return await fetch(url, { cache: "no-store", signal: ctrl.signal });
 clearTimeout(t);
 }
 }
-async function fetchFirstAvailable(fileName, ms = 7000) {
+async function fetchFirstAvailable(fileName, ms = 4000) {
 const candidates = getRepoCandidates(fileName);
 let lastErr = "404";
 for (const url of candidates) {
@@ -867,11 +893,7 @@ throw new Error(lastErr);
 }
 function buildMergedWorkbook(kind) {
 const wb = rawWorkbooks[kind];
-if (!wb) return null;
-const sheetName = rawSheetNames[kind] || wb.SheetNames[0];
-const ws = wb.Sheets[sheetName];
-if (!ws) return null;
-const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+const sheetName = rawSheetNames[kind] || (kind === "TSCD" ? "Chinh cho 3 phong" : "Main");
 const locCol = rawLocCols[kind];
 const startRow = kind === "TSCD" ? 6 : 7;
 const codeCol = kind === "TSCD" ? 4 : 3;
@@ -886,6 +908,9 @@ const ks = norm(item.serial);
 if (ks && item.loc) locMap.set(ks, item.loc);
 }
 }
+let data = [];
+if (wb && wb.Sheets[sheetName]) {
+data = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
 for (let i = startRow; i < data.length; i++) {
 const row = data[i] || [];
 const codeKey = norm(row[codeCol]);
@@ -896,6 +921,14 @@ while (row.length <= locCol) row.push("");
 row[locCol] = mergedLoc;
 data[i] = row;
 }
+}
+} else {
+const items = catalogList.filter(x => x.type === kind);
+if (!items.length) return null;
+data = [
+["Số hiệu", "Loại tài sản", "Tên tài sản", "Phòng", "Người QL", "Vị trí / Chỗ đặt"],
+...items.map(it => [it.code, it.type, it.name, it.dept, it.owner, it.loc])
+];
 }
 const outWb = XLSX.utils.book_new();
 const outWs = XLSX.utils.aoa_to_sheet(data);
@@ -914,7 +947,7 @@ setStatus(⁠Đã tải ${safeName} (đã gộp vị trí mới từ cache kho).
 return;
 }
 setStatus(⁠Đang tải ${safeName} từ GitHub...⁠);
-const res = await fetchFirstAvailable(safeName, 15000);
+const res = await fetchFirstAvailable(safeName, 8000);
 const blob = await res.blob();
 const url = URL.createObjectURL(blob);
 const a = document.createElement("a");
@@ -926,7 +959,7 @@ a.remove();
 setTimeout(() => URL.revokeObjectURL(url), 1000);
 setStatus(⁠Đã tải ${safeName} (bản gốc từ kho).⁠);
 } catch (err) {
-setStatus(⁠Không tải được ${safeName} (${err.message}) — kiểm tra file có tồn tại ở thư mục gốc repo.⁠);
+setStatus(⁠Không tải được ${safeName} (${err.message}) — bấm "Nạp Excel" để chọn file trực tiếp.⁠);
 }
 }
 function exportXlsx() {
@@ -940,7 +973,7 @@ const loc = (document.getElementById("locInput").value.trim() || "KHO").replace(
 XLSX.writeFile(wb, ⁠scan-${loc}-${d}.xlsx⁠);
 }
 async function initSharedCatalog() {
-try { await loadLocalCache(); } catch (_) {}
+try { await Promise.race([loadLocalCache(), new Promise(r => setTimeout(r, 1200))]); } catch (_) {}
 if (catalogList.length) {
 updateStats();
 document.getElementById("repoBadge").textContent = "Đang dùng cache máy";
@@ -948,16 +981,17 @@ setStatus(⁠Đang đồng bộ kho (${catalogList.length} mục cache)...⁠);
 }
 let loadedRepo = 0;
 const failedFiles = [];
+const syncTask = (async () => {
 for (const [kind, jsonName, xlsxName] of [["TSCD","tscd_cache.json","tscd.xlsx"],["CCDC","ccdc_cache.json","ccdc.xlsx"]]) {
 let okKind = false;
 try {
-const rJson = await fetchFirstAvailable(jsonName, 6000);
+const rJson = await fetchFirstAvailable(jsonName, 3500);
 const arr = await rJson.json();
 if (Array.isArray(arr) && arr.length) { applyItems(kind, arr); loadedRepo++; okKind = true; }
 } catch (_) {}
 if (!okKind) {
 try {
-const rXlsx = await fetchFirstAvailable(xlsxName, 14000);
+const rXlsx = await fetchFirstAvailable(xlsxName, 5500);
 parseExcelBuffer(await rXlsx.arrayBuffer(), kind);
 loadedRepo++;
 okKind = true;
@@ -966,6 +1000,8 @@ failedFiles.push(⁠${xlsxName} (${e.message})⁠);
 }
 }
 }
+})();
+await Promise.race([syncTask, new Promise(r => setTimeout(r, 9000))]);
 updateStats();
 if (loadedRepo) {
 document.getElementById("repoBadge").textContent = "Đã đồng bộ GitHub";
@@ -975,7 +1011,7 @@ document.getElementById("repoBadge").textContent = "Cache offline";
 setStatus(⁠Dùng cache máy (${catalogList.length} mục) — không tải được file mới: ${failedFiles.join(", ")}.⁠);
 } else {
 document.getElementById("repoBadge").textContent = "Chưa có dữ liệu";
-setStatus(⁠Không tải được danh mục trên repo (${failedFiles.join(", ") || "kiểm tra tscd.xlsx / ccdc.xlsx"}) — vẫn quét & nhập tay được.⁠);
+setStatus(⁠Không kết nối được kho (${failedFiles.join(", ") || "kiểm tra tscd.xlsx / ccdc.xlsx"}) — bấm "Nạp Excel" hoặc vẫn quét/nhập tay được.⁠);
 }
 }
 updateBeepBtn();
