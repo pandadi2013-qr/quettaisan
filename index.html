@@ -161,6 +161,7 @@ cursor: pointer; display: flex; flex-direction: column; gap: 2px;
 #status {
 padding: 10px 13px; border-radius: 12px; background: rgba(14, 165, 233, 0.14);
 border: 1px solid rgba(56, 189, 248, 0.32); color: #bae6fd; font-size: 13px; font-weight: 600; margin-bottom: 12px;
+word-break: break-word;
 }
 #status.dup { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
 .detail-card {
@@ -329,6 +330,7 @@ let stream = null, scanning = false, busy = false, scanMode = "qr", loopTimer = 
 let detector = null, lastNorm = "", lastTs = 0;
 let wasmReadBarcodes = null;
 let wasmState = "fallback";
+setTimeout(() => {
 (async function initWasmReader() {
 const candidates = [
 "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/reader/+esm",
@@ -355,6 +357,7 @@ return;
 } catch (_) {}
 }
 })();
+}, 1500);
 const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&","<":"<",">":">",'"':""","'":"'" }[m]));
 function setStatus(msg, isDup = false) {
@@ -872,10 +875,15 @@ function getRepoCandidates(fileName) {
 const host = location.hostname || "";
 const owner = host.endsWith(".github.io") ? host.replace(".github.io", "") : "";
 const basePath = location.pathname.replace(/[^/]+$/, "");
-const list = [⁠./${fileName}⁠, ⁠${basePath}${fileName}⁠];
+const variants = [fileName, fileName.toUpperCase(), ⁠data/${fileName}⁠, ⁠data/${fileName.toUpperCase()}⁠];
+const list = [];
+for (const fn of variants) {
+list.push(⁠./${fn}⁠, ⁠${basePath}${fn}⁠);
 if (owner) {
-list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/main/${fileName}⁠);
-list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/master/${fileName}⁠);
+list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/main/${fn}⁠);
+list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/master/${fn}⁠);
+list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/gh-pages/${fn}⁠);
+}
 }
 return [...new Set(list)];
 }
@@ -887,22 +895,22 @@ xhr.open("GET", ⁠${url}${sep}t=${Date.now()}⁠, true);
 xhr.responseType = responseType;
 xhr.timeout = ms;
 xhr.onload = () => {
-if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response);
-else reject(new Error(⁠HTTP ${xhr.status}⁠));
+if (xhr.status >= 200 && xhr.status < 300) resolve({ data: xhr.response, url });
+else reject(new Error(⁠${url} -> HTTP ${xhr.status}⁠));
 };
-xhr.ontimeout = () => reject(new Error("timeout"));
-xhr.onerror = () => reject(new Error("lỗi mạng"));
+xhr.ontimeout = () => reject(new Error(⁠${url} -> timeout⁠));
+xhr.onerror = () => reject(new Error(⁠${url} -> lỗi mạng⁠));
 xhr.send();
 });
 }
 async function fetchFirstAvailable(fileName, responseType = "arraybuffer", ms = 5000) {
 const candidates = getRepoCandidates(fileName);
-let lastErr = "404";
+let lastErr = ⁠${fileName} -> 404⁠;
 for (const url of candidates) {
 try {
 return await fetchFile(url, responseType, ms);
 } catch (e) {
-lastErr = (e && e.message) || "lỗi mạng";
+lastErr = (e && e.message) || ⁠${url} -> lỗi⁠;
 }
 }
 throw new Error(lastErr);
@@ -963,8 +971,8 @@ setStatus(⁠Đã tải ${safeName} (đã gộp vị trí mới từ cache kho).
 return;
 }
 setStatus(⁠Đang tải ${safeName} từ GitHub...⁠);
-const buf = await fetchFirstAvailable(safeName, "arraybuffer", 10000);
-const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+const res = await fetchFirstAvailable(safeName, "arraybuffer", 10000);
+const blob = new Blob([res.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 const url = URL.createObjectURL(blob);
 const a = document.createElement("a");
 a.href = url;
@@ -973,7 +981,7 @@ document.body.appendChild(a);
 a.click();
 a.remove();
 setTimeout(() => URL.revokeObjectURL(url), 1000);
-setStatus(⁠Đã tải ${safeName} (bản gốc từ kho).⁠);
+setStatus(⁠Đã tải ${safeName} từ ${res.url}.⁠);
 } catch (err) {
 setStatus(⁠Không tải được ${safeName} (${err.message}) — bấm "Nạp Excel" để chọn file trực tiếp.⁠);
 }
@@ -1005,7 +1013,7 @@ setStatus(⁠Quá giờ đồng bộ — đang dùng cache máy (${catalogList.l
 setBadge("Chưa kết nối");
 setStatus('Không đồng bộ được kho — bấm "Nạp Excel" hoặc vẫn quét/nhập tay được.');
 }
-}, 7500);
+}, 8500);
 let loadedRepo = 0;
 const failedFiles = [];
 try {
@@ -1015,8 +1023,8 @@ for (const [kind, jsonName, xlsxName] of [
 ]) {
 let okKind = false;
 try {
-const rawJson = await fetchFirstAvailable(jsonName, "text", 3000);
-const arr = JSON.parse(rawJson);
+const res = await fetchFirstAvailable(jsonName, "text", 3000);
+const arr = JSON.parse(res.data);
 if (Array.isArray(arr) && arr.length) {
 applyItems(kind, arr);
 saveLocalCache(kind, arr).catch(() => {});
@@ -1026,12 +1034,12 @@ okKind = true;
 } catch (_) {}
 if (!okKind && typeof XLSX !== "undefined") {
 try {
-const buf = await fetchFirstAvailable(xlsxName, "arraybuffer", 5000);
-parseExcelBuffer(buf, kind);
+const res = await fetchFirstAvailable(xlsxName, "arraybuffer", 5000);
+parseExcelBuffer(res.data, kind);
 loadedRepo++;
 okKind = true;
 } catch (e) {
-failedFiles.push(⁠${xlsxName} (${e.message})⁠);
+failedFiles.push(e.message);
 }
 }
 }
@@ -1042,13 +1050,13 @@ isSyncing = false;
 updateStats();
 if (loadedRepo) {
 setBadge("Đã đồng bộ");
-setStatus(⁠Sẵn sàng — kho đối chiếu: ${catalogList.length} mục.⁠ + (failedFiles.length ? ⁠ Thiếu/lỗi: ${failedFiles.join(", ")}.⁠ : ""));
+setStatus(⁠Sẵn sàng — kho đối chiếu: ${catalogList.length} mục.⁠ + (failedFiles.length ? ⁠ Thiếu/lỗi: ${failedFiles.join(" | ")}.⁠ : ""));
 } else if (catalogList.length) {
 setBadge("Cache offline");
-setStatus(⁠Dùng cache máy (${catalogList.length} mục) — không tải được file mới: ${failedFiles.join(", ")}.⁠);
+setStatus(⁠Dùng cache máy (${catalogList.length} mục) — không tải được file mới: ${failedFiles.join(" | ")}.⁠);
 } else {
 setBadge("Chưa có dữ liệu");
-setStatus(⁠Không kết nối được kho (${failedFiles.join(", ") || "kiểm tra tscd.xlsx / ccdc.xlsx"}) — bấm "Nạp Excel" hoặc vẫn quét/nhập tay được.⁠);
+setStatus(⁠Không kết nối được kho: ${failedFiles.join(" | ") || "kiểm tra tscd.xlsx / ccdc.xlsx"} — bấm "Nạp Excel".⁠);
 }
 }
 async function initSharedCatalog() {
