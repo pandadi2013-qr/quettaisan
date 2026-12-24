@@ -108,6 +108,7 @@
     .btn-qr.on, .btn-bar.on { background: linear-gradient(180deg, #f43f5e, #be123c); box-shadow: 0 5px 0 #881337, 0 10px 22px rgba(244,63,94,0.38); }
     .btn-ok { background: linear-gradient(180deg, #34d399, #059669); box-shadow: 0 5px 0 #047857, 0 10px 20px rgba(16,185,129,0.32); }
     .btn-sec { background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.07)); border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 5px 0 rgba(0,0,0,0.38); }
+    .btn-gh { background: linear-gradient(180deg, #f59e0b, #d97706); box-shadow: 0 5px 0 #b45309, 0 10px 20px rgba(245,158,11,0.3); }
     .btn-warn { background: linear-gradient(180deg, #fb7185, #be123c); box-shadow: 0 5px 0 #881337; }
 
     #camBox {
@@ -143,6 +144,14 @@
     .scan-flash.on { opacity: 1; }
     @keyframes sweepBeam { 0% { top: 8%; } 100% { top: 90%; } }
     @keyframes focusPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+
+    .gh-box {
+      display: none; margin-bottom: 12px; padding: 12px 14px; border-radius: 16px;
+      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+    .gh-box.open { display: block; }
+    .gh-box-title { font-size: 13px; font-weight: 800; color: #fde68a; margin-bottom: 8px; }
+    .gh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
 
     .input-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; position: relative; }
     .search-wrap { position: relative; flex: 1; min-width: 210px; }
@@ -246,7 +255,24 @@
         <button class="btn3d btn-sec" onclick="document.getElementById('imgPick').click()">🖼️ Chụp ảnh mã</button>
         <input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
         <button class="btn3d btn-ok" onclick="exportXlsx()">📥 Xuất .xlsx</button>
+        <button class="btn3d btn-sec" onclick="downloadRepoFile('tscd.xlsx')">⬇️ Tải TSCD.xlsx</button>
+        <button class="btn3d btn-sec" onclick="downloadRepoFile('ccdc.xlsx')">⬇️ Tải CCDC.xlsx</button>
+        <button class="btn3d btn-gh" onclick="toggleGhPanel()">⚙️ GitHub Sync</button>
         <button class="btn3d btn-warn" onclick="clearScan()">🗑️ Xoá tất cả</button>
+      </div>
+
+      <div class="gh-box" id="ghBox">
+        <div class="gh-box-title">Cấu hình ghi trực tiếp vị trí vào file Excel trên GitHub</div>
+        <div class="gh-grid">
+          <input class="field" id="ghOwner" placeholder="Owner (vd: 013-qr)">
+          <input class="field" id="ghRepo" placeholder="Repo (vd: 013-qr.github.io)">
+          <input class="field" id="ghBranch" placeholder="Branch (vd: main)" value="main">
+        </div>
+        <div class="input-row" style="margin-bottom:0">
+          <input class="field" id="ghToken" type="password" placeholder="GitHub Personal Access Token (quyền repo / Contents write)" style="flex:1;min-width:220px">
+          <button class="btn3d btn-ok" onclick="saveGhConfig()">💾 Lưu cấu hình</button>
+          <button class="btn3d btn-sec" onclick="clearGhToken()">Xoá Token</button>
+        </div>
       </div>
 
       <div id="camBox">
@@ -296,6 +322,7 @@
           <input class="field" id="newLocInput" placeholder="Nhập vị trí mới để ghi gạch đầu dòng thứ 2..." style="flex:1;min-width:210px"
             onkeydown="if(event.key==='Enter') updateActiveLocation()">
           <button class="btn3d btn-ok" onclick="updateActiveLocation()">↻ Cập nhật vị trí</button>
+          <button class="btn3d btn-gh" onclick="pushActiveLocationToGitHub()">☁️ Lưu vào Excel GitHub</button>
         </div>
       </div>
 
@@ -328,6 +355,7 @@
 <script type="module">
 const SCAN_KEY = "htv_gh_scan_v3";
 const BEEP_KEY = "htv_gh_beep_v1";
+const GH_CFG_KEY = "htv_gh_sync_cfg_v1";
 const DB_NAME = "htv_catalog_shared_db";
 const STORE_NAME = "catalog";
 
@@ -431,6 +459,100 @@ function triggerFlash() {
   setTimeout(() => f.classList.remove("on"), 180);
 }
 
+/* ====== GITHUB SYNC CONFIG ====== */
+function getDefaultGhConfig() {
+  const host = location.hostname || "";
+  const isGhPages = host.endsWith(".github.io");
+  const owner = isGhPages ? host.replace(".github.io", "") : "";
+  const repo = isGhPages ? host : "";
+  return { owner, repo, branch: "main", token: "" };
+}
+
+function loadGhConfig() {
+  const def = getDefaultGhConfig();
+  try {
+    const saved = JSON.parse(localStorage.getItem(GH_CFG_KEY) || "{}");
+    return {
+      owner: saved.owner || def.owner,
+      repo: saved.repo || def.repo,
+      branch: saved.branch || def.branch || "main",
+      token: saved.token || ""
+    };
+  } catch (_) {
+    return def;
+  }
+}
+
+function fillGhForm() {
+  const cfg = loadGhConfig();
+  document.getElementById("ghOwner").value = cfg.owner || "";
+  document.getElementById("ghRepo").value = cfg.repo || "";
+  document.getElementById("ghBranch").value = cfg.branch || "main";
+  document.getElementById("ghToken").value = cfg.token || "";
+}
+
+window.toggleGhPanel = function() {
+  fillGhForm();
+  document.getElementById("ghBox").classList.toggle("open");
+};
+
+window.saveGhConfig = function() {
+  const cfg = {
+    owner: document.getElementById("ghOwner").value.trim(),
+    repo: document.getElementById("ghRepo").value.trim(),
+    branch: document.getElementById("ghBranch").value.trim() || "main",
+    token: document.getElementById("ghToken").value.trim()
+  };
+  localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg));
+  document.getElementById("ghBox").classList.remove("open");
+  setStatus(cfg.token ? "Đã lưu cấu hình GitHub Sync (có Token)." : "Đã lưu cấu hình repo (chưa có Token).");
+};
+
+window.clearGhToken = function() {
+  const cfg = loadGhConfig();
+  cfg.token = "";
+  localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg));
+  document.getElementById("ghToken").value = "";
+  setStatus("Đã xoá GitHub Token khỏi máy.");
+};
+
+function uint8ToBase64(bytes) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToUint8(b64) {
+  const bin = atob(String(b64 || "").replace(/\s+/g, ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+window.downloadRepoFile = async function(fileName) {
+  const safeName = fileName === "ccdc.xlsx" ? "ccdc.xlsx" : "tscd.xlsx";
+  try {
+    setStatus(`Đang tải ${safeName} từ GitHub...`);
+    const res = await fetch(`./${safeName}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = safeName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(`Đã tải ${safeName}.`);
+  } catch (err) {
+    setStatus(`Không tải được ${safeName} (${err.message}) — kiểm tra file có tồn tại trên repo.`);
+  }
+};
+
 function findLocationCol(rows, headerMaxRow, fallbackIdx) {
   const keywords = ["vị trí", "vi tri", "chỗ đặt", "cho dat", "nơi đặt", "noi dat", "địa điểm", "dia diem"];
   for (let r = 0; r <= Math.min(headerMaxRow, rows.length - 1); r++) {
@@ -483,7 +605,111 @@ window.updateActiveLocation = function() {
   row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
   input.value = "";
   saveScanLocal(); render(); renderDetailCard(row, true);
-  setStatus(`Đã ghi gạch đầu dòng vị trí mới cho ${row.code}.`, false);
+  setStatus(`Đã ghi gạch đầu dòng vị trí mới cho ${row.code} (bấm "☁️ Lưu vào Excel GitHub" để đẩy lên kho).`, false);
+};
+
+window.pushActiveLocationToGitHub = async function() {
+  if (!activeCodeNorm) return alert("Hãy quét hoặc chọn một tài sản trước.");
+  const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
+  if (!row) return;
+  if (row.type !== "TSCD" && row.type !== "CCDC") {
+    return alert("Mã này chưa rõ loại (TSCD/CCDC) nên chưa xác định được file Excel cần cập nhật.");
+  }
+
+  const input = document.getElementById("newLocInput");
+  const pendingLoc = input.value.trim();
+  if (pendingLoc) {
+    row.loc = formatSecondBulletLoc(row.loc, pendingLoc);
+    row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+    input.value = "";
+    saveScanLocal(); render(); renderDetailCard(row, true);
+  }
+
+  const cfg = loadGhConfig();
+  if (!cfg.owner || !cfg.repo || !cfg.token) {
+    toggleGhPanel();
+    return alert("Vui lòng nhập đủ Owner, Repo và GitHub Token trong mục ⚙️ GitHub Sync để ghi trực tiếp vào file Excel.");
+  }
+
+  const fileName = row.type === "TSCD" ? "tscd.xlsx" : "ccdc.xlsx";
+  const apiUrl = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${fileName}`;
+  const headers = {
+    "Authorization": `Bearer ${cfg.token}`,
+    "Accept": "application/vnd.github+json"
+  };
+
+  try {
+    setStatus(`Đang đọc ${fileName} từ GitHub API...`);
+    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch)}`, { headers, cache: "no-store" });
+    if (!getRes.ok) throw new Error(`Đọc ${fileName} thất bại (HTTP ${getRes.status})`);
+    const fileMeta = await getRes.json();
+    const rawBytes = base64ToUint8(fileMeta.content);
+
+    const wb = XLSX.read(rawBytes, { type: "array" });
+    const sheetName = row.type === "TSCD"
+      ? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
+      : (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
+    const ws = wb.Sheets[sheetName];
+    const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+    let foundRowIdx = -1;
+    let locCol = 0;
+    const targetNorm = norm(row.code);
+
+    if (row.type === "TSCD") {
+      locCol = findLocationCol(data, 8, 12);
+      for (let i = 6; i < data.length; i++) {
+        if (norm(data[i][4]) === targetNorm) { foundRowIdx = i; break; }
+      }
+    } else {
+      locCol = findLocationCol(data, 9, 18);
+      for (let i = 7; i < data.length; i++) {
+        if (norm(data[i][3]) === targetNorm || (data[i][5] && norm(data[i][5]) === targetNorm)) {
+          foundRowIdx = i; break;
+        }
+      }
+    }
+
+    if (foundRowIdx < 0) {
+      throw new Error(`Không tìm thấy mã ${row.code} trong sheet "${sheetName}" của ${fileName}`);
+    }
+
+    const cellRef = XLSX.utils.encode_cell({ r: foundRowIdx, c: locCol });
+    ws[cellRef] = { t: "s", v: row.loc };
+
+    const range = XLSX.utils.decode_range(ws["!ref"] || "A1:A1");
+    if (locCol > range.e.c) range.e.c = locCol;
+    if (foundRowIdx > range.e.r) range.e.r = foundRowIdx;
+    ws["!ref"] = XLSX.utils.encode_range(range);
+
+    const outBytes = new Uint8Array(XLSX.write(wb, { bookType: "xlsx", type: "array" }));
+    const putBody = {
+      message: `Cap nhat vi tri ${row.code} (${row.type})`,
+      content: uint8ToBase64(outBytes),
+      sha: fileMeta.sha,
+      branch: cfg.branch
+    };
+
+    setStatus(`Đang ghi ${fileName} lên GitHub...`);
+    const putRes = await fetch(apiUrl, {
+      method: "PUT",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify(putBody)
+    });
+    if (!putRes.ok) {
+      const errTxt = await putRes.text();
+      throw new Error(`Ghi GitHub thất bại (HTTP ${putRes.status}): ${errTxt.slice(0, 120)}`);
+    }
+
+    const hit = db.get(targetNorm);
+    if (hit) hit.loc = row.loc;
+    const kindItems = catalogList.filter(x => x.type === row.type);
+    saveLocalCache(row.type, kindItems).catch(() => {});
+
+    setStatus(`Đã cập nhật vị trí ${row.code} trực tiếp vào ${fileName} trên GitHub!`, false);
+  } catch (err) {
+    setStatus(`Lỗi đồng bộ GitHub: ${err.message}`, true);
+  }
 };
 
 window.renderSuggestions = function(val) {
