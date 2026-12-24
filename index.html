@@ -96,7 +96,7 @@
       box-shadow: 0 20px 44px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.18);
     }
 
-    .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; margin-bottom: 12px; }
+    .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 9px; margin-bottom: 12px; }
     .btn3d {
       border: none; border-radius: 13px; padding: 11px 10px; font-size: 13px; font-weight: 800; color: #fff;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
@@ -242,6 +242,7 @@
       <div class="actions">
         <button class="btn3d btn-qr" id="btnQr" onclick="toggleCam('qr')">▦ Quét QR</button>
         <button class="btn3d btn-bar" id="btnBar" onclick="toggleCam('barcode')">▮▯ Quét Barcode</button>
+        <button class="btn3d btn-sec" id="btnTorch" onclick="toggleTorch()">🔦 Đèn: TẮT</button>
         <button class="btn3d btn-sec" id="btnBeep" onclick="toggleBeep()">🔊 Bíp: BẬT</button>
         <button class="btn3d btn-sec" onclick="document.getElementById('imgPick').click()">🖼️ Chụp ảnh mã</button>
         <input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
@@ -331,6 +332,11 @@ const BEEP_KEY = "htv_gh_beep_v1";
 const DB_NAME = "htv_catalog_shared_db";
 const STORE_NAME = "catalog";
 
+const BARCODE_1D_FORMATS = ["Code128", "Code39", "Code93", "EAN13", "EAN8", "UPCA", "UPCE", "ITF", "Codabar"];
+const MATRIX_2D_FORMATS = ["QRCode", "MicroQRCode", "RMQRCode", "DataMatrix"];
+const DETECTOR_1D_FORMATS = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar"];
+const DETECTOR_2D_FORMATS = ["qr_code", "data_matrix"];
+
 const db = new Map();
 let catalogList = [];
 let scanRows = [];
@@ -340,6 +346,7 @@ let suggestMatches = [];
 let suggestIdx = -1;
 
 let beepEnabled = localStorage.getItem(BEEP_KEY) !== "0";
+let torchOn = false;
 let audioCtx = null;
 let stream = null, scanning = false, busy = false, scanMode = "qr", loopTimer = null, frameCount = 0;
 let detector = null, lastNorm = "", lastTs = 0;
@@ -425,6 +432,21 @@ function triggerFlash() {
   f.classList.add("on");
   setTimeout(() => f.classList.remove("on"), 180);
 }
+
+window.toggleTorch = async function() {
+  const track = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
+  if (!track || !track.getCapabilities) return setStatus("Camera chưa bật hoặc máy không hỗ trợ đèn.");
+  const caps = track.getCapabilities();
+  if (!caps.torch) return setStatus("Thiết bị này không hỗ trợ bật đèn flash trực tiếp.");
+  try {
+    torchOn = !torchOn;
+    await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+    document.getElementById("btnTorch").textContent = torchOn ? "🔦 Đèn: BẬT" : "🔦 Đèn: TẮT";
+  } catch (_) {
+    torchOn = false;
+    document.getElementById("btnTorch").textContent = "🔦 Đèn: TẮT";
+  }
+};
 
 function findLocationCol(rows, headerMaxRow, fallbackIdx) {
   const keywords = ["vị trí", "vi tri", "chỗ đặt", "cho dat", "nơi đặt", "noi dat", "địa điểm", "dia diem"];
@@ -709,8 +731,8 @@ async function decodeImageDataFast(imageData, mode) {
   if (wasmReadBarcodes) {
     try {
       const opts = mode === "qr"
-        ? { formats: ["QRCode", "MicroQRCode", "RMQRCode", "DataMatrix"], tryHarder: true, tryRotate: true, tryDownscale: true, maxNumberOfSymbols: 1 }
-        : { formats: ["AllLinear"], tryHarder: true, tryRotate: true, tryInvert: false, maxNumberOfSymbols: 1 };
+        ? { formats: MATRIX_2D_FORMATS, tryHarder: true, tryRotate: true, tryDownscale: true, maxNumberOfSymbols: 1 }
+        : { formats: BARCODE_1D_FORMATS, tryHarder: true, tryRotate: true, tryInvert: false, maxNumberOfSymbols: 3 };
       const res = await wasmReadBarcodes(imageData, opts);
       if (res && res.length && res[0].text) return res[0].text.trim();
     } catch (_) {}
@@ -726,7 +748,8 @@ async function decodeImageDataFast(imageData, mode) {
 window.toggleCam = async function(mode) {
   if (scanning && scanMode === mode) return stopCam();
   if (scanning) stopCam();
-  scanMode = mode; frameCount = 0; busy = false;
+  scanMode = mode; frameCount = 0; busy = false; torchOn = false;
+  document.getElementById("btnTorch").textContent = "🔦 Đèn: TẮT";
 
   if (beepEnabled && !audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
   const video = document.getElementById("video"), camBox = document.getElementById("camBox"), frame = document.getElementById("scanFrame");
@@ -749,22 +772,18 @@ window.toggleCam = async function(mode) {
 
     if ("BarcodeDetector" in window) {
       try {
-        detector = new BarcodeDetector({
-          formats: mode === "qr"
-            ? ["qr_code", "data_matrix"]
-            : ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar"]
-        });
+        detector = new BarcodeDetector({ formats: mode === "qr" ? DETECTOR_2D_FORMATS : DETECTOR_1D_FORMATS });
       } catch (_) { detector = null; }
     } else detector = null;
 
     const engineLabel = detector ? "BarcodeDetector" : (wasmState === "ready" ? "ZXing-WASM" : "jsQR");
     if (mode === "barcode") {
       btnBar.classList.add("on"); btnBar.textContent = "⏹️ Tắt Barcode";
-      setStatus(`Đang quét Barcode (${engineLabel}, WASM: ${wasmState}) — giữ dải ngang vào khung...`);
+      setStatus(`Barcode 1D [Code128/39/93/EAN/UPC/ITF] (${engineLabel}, WASM: ${wasmState})...`);
       loopTimer = setTimeout(scanLoop, 90);
     } else {
       btnQr.classList.add("on"); btnQr.textContent = "⏹️ Tắt QR";
-      setStatus(`Đang quét QR Code (${engineLabel}, WASM: ${wasmState})...`);
+      setStatus(`QR & DataMatrix (${engineLabel}, WASM: ${wasmState})...`);
       loopTimer = setTimeout(scanLoop, 90);
     }
   } catch (e) {
@@ -787,19 +806,19 @@ async function scanLoop() {
         let found = "";
 
         if (scanMode === "barcode") {
-          const bands = [0.5, 0.25, 0.75];
+          const bands = [0.5, 0.28, 0.72, 0.16, 0.84];
           const cy = bands[frameCount % bands.length];
           const sw = Math.round(vw * 0.96);
-          const sh = Math.round(vh * 0.34);
+          const sh = Math.round(vh * 0.24);
           const sx = Math.round((vw - sw) / 2);
           const sy = Math.max(0, Math.min(vh - sh, Math.round(vh * cy - sh / 2)));
           const tw = Math.min(sw, 1280);
-          const th = Math.max(180, Math.min(sh, 420));
+          const th = Math.max(160, Math.min(sh, 360));
           cvs.width = tw; cvs.height = th;
           ctx.drawImage(video, sx, sy, sw, sh, 0, 0, tw, th);
           found = await decodeImageDataFast(ctx.getImageData(0, 0, tw, th), "barcode");
 
-          if (!found && frameCount % 4 === 0) {
+          if (!found && frameCount % 5 === 0) {
             const fw = Math.min(vw, 1280), fh = Math.round(vh * (fw / vw));
             cvs.width = fw; cvs.height = fh;
             ctx.drawImage(video, 0, 0, fw, fh);
@@ -819,7 +838,7 @@ async function scanLoop() {
           return;
         }
         if (frameCount % 12 === 0) {
-          setStatus(`Đang dò ${scanMode === "qr" ? "QR" : "Barcode"} (WASM: ${wasmState}, khung #${frameCount}) — đưa sát tem hoặc bấm Chụp ảnh mã.`);
+          setStatus(`Đang dò ${scanMode === "qr" ? "QR/DataMatrix" : "Barcode 1D"} (WASM: ${wasmState}, khung #${frameCount}).`);
         }
       } finally {
         busy = false;
@@ -830,7 +849,8 @@ async function scanLoop() {
 }
 
 function stopCam() {
-  scanning = false; busy = false;
+  scanning = false; busy = false; torchOn = false;
+  document.getElementById("btnTorch").textContent = "🔦 Đèn: TẮT";
   if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   const video = document.getElementById("video"); video.srcObject = null;
@@ -850,18 +870,18 @@ window.decodeImg = function(input) {
 
     const crops = [
       [0, 0, img.width, img.height],
+      [img.width * 0.25, img.height * 0.17, img.width * 0.65, img.height * 0.15],
+      [img.width * 0.12, img.height * 0.36, img.width * 0.55, img.height * 0.14],
+      [img.width * 0.12, img.height * 0.52, img.width * 0.55, img.height * 0.14],
       [img.width * 0.15, img.height * 0.25, img.width * 0.7, img.height * 0.22],
-      [img.width * 0.2, img.height * 0.65, img.width * 0.65, img.height * 0.22],
-      [0, 0, img.width * 0.55, img.height],
-      [0, 0, img.width * 0.35, img.height * 0.65],
-      [img.width * 0.1, img.height * 0.25, img.width * 0.35, img.height * 0.6]
+      [img.width * 0.2, img.height * 0.65, img.width * 0.65, img.height * 0.22]
     ];
 
     for (const [sx, sy, sw, sh] of crops) {
       const rx = Math.max(0, Math.round(sx)), ry = Math.max(0, Math.round(sy));
       const rw = Math.max(1, Math.min(img.width - rx, Math.round(sw)));
       const rh = Math.max(1, Math.min(img.height - ry, Math.round(sh)));
-      const scale = Math.min(1.5, 1800 / Math.max(rw, rh));
+      const scale = Math.min(1.6, 1800 / Math.max(rw, rh));
       const tw = Math.max(1, Math.round(rw * scale));
       const th = Math.max(1, Math.round(rh * scale));
       cvs.width = tw; cvs.height = th;
@@ -898,17 +918,4 @@ async function initSharedCatalog() {
       const rJson = await fetch(`./${jsonName}`, { cache: "no-store" });
       if (rJson.ok) { const arr = await rJson.json(); if (Array.isArray(arr) && arr.length) { applyItems(kind, arr); loadedRepo++; continue; } }
       const rXlsx = await fetch(`./${xlsxName}`, { cache: "no-store" });
-      if (rXlsx.ok) { parseExcelBuffer(await rXlsx.arrayBuffer(), kind); loadedRepo++; }
-    } catch (_) {}
-  }
-  updateStats();
-  document.getElementById("repoBadge").textContent = loadedRepo ? "Đã đồng bộ GitHub" : (catalogList.length ? "Đang dùng cache máy" : "Chưa có dữ liệu");
-  setStatus(catalogList.length ? `Sẵn sàng — kho đối chiếu: ${catalogList.length} mục.` : "Không tìm thấy tscd.xlsx / ccdc.xlsx trên repo.");
-}
-
-updateBeepBtn();
-loadScanLocal();
-initSharedCatalog();
-</script>
-</body>
-</html>
+      if (rXlsx.ok) { parseExcelBuffer(await rX
