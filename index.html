@@ -101,14 +101,6 @@ transition: transform 0.1s ease, box-shadow 0.1s ease; user-select: none;
 .btn-ok { background: linear-gradient(180deg, #34d399, #059669); box-shadow: 0 5px 0 #047857, 0 10px 20px rgba(16,185,129,0.32); }
 .btn-sec { background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.07)); border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 5px 0 rgba(0,0,0,0.38); }
 .btn-warn { background: linear-gradient(180deg, #fb7185, #be123c); box-shadow: 0 5px 0 #881337; }
-.btn-gh { background: linear-gradient(180deg, #f59e0b, #d97706); box-shadow: 0 5px 0 #b45309, 0 10px 20px rgba(245,158,11,0.3); }
-.gh-box {
-display: none; margin-bottom: 12px; padding: 12px; border-radius: 14px;
-background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(251, 191, 36, 0.45);
-}
-.gh-box.open { display: block; }
-.gh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
-.gh-note { font-size: 11px; color: #fde68a; line-height: 1.45; margin-bottom: 8px; }
 #camBox {
 display: none; margin: 4px 0 14px; scroll-margin-top: 10px; border-radius: 18px; overflow: hidden;
 background: #000; border: 1px solid rgba(56, 189, 248, 0.5);
@@ -238,23 +230,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: #fb7185; curso
 <button class="btn3d btn-ok" onclick="exportXlsx()">📥 Xuất .xlsx</button>
 <button class="btn3d btn-sec" onclick="downloadRepoFile('tscd.xlsx')">⬇️ Tải TSCD.xlsx</button>
 <button class="btn3d btn-sec" onclick="downloadRepoFile('ccdc.xlsx')">⬇️ Tải CCDC.xlsx</button>
-<button class="btn3d btn-gh" onclick="toggleGhBox()">⚙️ GitHub Sync</button>
 <button class="btn3d btn-warn" onclick="clearScan()">🗑️ Xoá tất cả</button>
-</div>
-<div class="gh-box" id="ghBox">
-<div class="gh-note">
-Để ghi đè trực tiếp vào <b>tscd.xlsx</b> và <b>ccdc.xlsx</b> trên GitHub, nhập <b>Personal Access Token (PAT)</b> có quyền <b>Contents: Read & write</b>. Token chỉ lưu trên máy bạn.
-</div>
-<div class="gh-grid">
-<input class="field" id="ghOwner" placeholder="Owner (vd: 013-qr)">
-<input class="field" id="ghRepo" placeholder="Repo (vd: 013-qr.github.io)">
-<input class="field" id="ghBranch" value="main" placeholder="Branch (vd: main)">
-</div>
-<div class="update-row">
-<input class="field" id="ghToken" type="password" placeholder="Dán GitHub Token (github_pat_... hoặc ghp_...)" style="flex:1;min-width:200px">
-<button class="btn3d btn-ok" onclick="saveGhConfig()">💾 Lưu cấu hình</button>
-<button class="btn3d btn-gh" onclick="syncAllToGithub()">☁️ Ghi đè 2 file lên GitHub</button>
-</div>
 </div>
 <div id="camBox">
 <div class="cam-card">
@@ -299,7 +275,7 @@ onkeydown="handleCodeKey(event)">
 <div class="update-row">
 <input class="field" id="newLocInput" placeholder="Nhập vị trí mới để ghi gạch đầu dòng thứ 2..." style="flex:1;min-width:210px"
 onkeydown="if(event.key==='Enter') updateActiveLocation()">
-<button class="btn3d btn-ok" onclick="updateActiveLocation()">↻ Cập nhật vị trí & Ghi đè GitHub</button>
+<button class="btn3d btn-ok" onclick="updateActiveLocation()">↻ Cập nhật vị trí</button>
 </div>
 </div>
 <canvas id="cvs" style="display:none"></canvas>
@@ -328,7 +304,6 @@ onkeydown="if(event.key==='Enter') updateActiveLocation()">
 <script type="module">
 const SCAN_KEY = "htv_gh_scan_v3";
 const BEEP_KEY = "htv_gh_beep_v1";
-const GH_KEY = "htv_gh_sync_cfg_v1";
 const DB_NAME = "htv_catalog_shared_db";
 const STORE_NAME = "catalog";
 const LINEAR_FORMATS_WASM = ["Code128", "Code39", "Code93", "Codabar", "EAN13", "EAN8", "UPCA", "UPCE", "ITF"];
@@ -384,166 +359,6 @@ const el = document.getElementById("status");
 el.textContent = msg;
 el.classList.toggle("dup", Boolean(isDup));
 }
-function getDefaultGhConfig() {
-const host = location.hostname || "";
-const isGhPages = host.endsWith(".github.io");
-const owner = isGhPages ? host.split(".")[0] : "013-qr";
-const pathParts = location.pathname.split("/").filter(Boolean);
-const repo = isGhPages ? (pathParts[0] && !pathParts[0].includes(".") ? pathParts[0] : ⁠${owner}.github.io⁠) : "013-qr.github.io";
-return { owner, repo, branch: "main", token: "" };
-}
-function loadGhConfig() {
-const def = getDefaultGhConfig();
-try {
-const saved = JSON.parse(localStorage.getItem(GH_KEY) || "{}");
-const cfg = {
-owner: saved.owner || def.owner,
-repo: saved.repo || def.repo,
-branch: saved.branch || def.branch,
-token: saved.token || ""
-};
-document.getElementById("ghOwner").value = cfg.owner;
-document.getElementById("ghRepo").value = cfg.repo;
-document.getElementById("ghBranch").value = cfg.branch;
-document.getElementById("ghToken").value = cfg.token;
-return cfg;
-} catch (_) {
-return def;
-}
-}
-window.toggleGhBox = function() {
-document.getElementById("ghBox").classList.toggle("open");
-};
-window.saveGhConfig = function() {
-const cfg = {
-owner: document.getElementById("ghOwner").value.trim(),
-repo: document.getElementById("ghRepo").value.trim(),
-branch: document.getElementById("ghBranch").value.trim() || "main",
-token: document.getElementById("ghToken").value.trim()
-};
-localStorage.setItem(GH_KEY, JSON.stringify(cfg));
-setStatus(cfg.token ? "Đã lưu cấu hình GitHub Token trên máy." : "Đã lưu repo (chưa có Token để ghi đè).");
-};
-function uint8ToBase64(bytes) {
-let binary = "";
-const chunk = 0x8000;
-for (let i = 0; i < bytes.length; i += chunk) {
-binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-}
-return btoa(binary);
-}
-function base64ToUint8(b64) {
-const bin = atob(String(b64 || "").replace(/\s+/g, ""));
-const bytes = new Uint8Array(bin.length);
-for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-return bytes;
-}
-async function ghCommitExcelUpdates(fileName, kind, updatesMap) {
-const cfg = loadGhConfig();
-if (!cfg.token) {
-throw new Error("Chưa nhập GitHub Token (bấm ⚙️ GitHub Sync để dán token)");
-}
-const apiUrl = ⁠https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${fileName}⁠;
-const headers = {
-"Authorization": ⁠Bearer ${cfg.token}⁠,
-"Accept": "application/vnd.github+json"
-};
-const getRes = await fetch(⁠${apiUrl}?ref=${encodeURIComponent(cfg.branch)}⁠, { headers, cache: "no-store" });
-if (!getRes.ok) throw new Error(⁠Không đọc được ${fileName} từ GitHub (HTTP ${getRes.status})⁠);
-const meta = await getRes.json();
-const sha = meta.sha;
-let fileBytes;
-if (meta.content) {
-fileBytes = base64ToUint8(meta.content);
-} else if (meta.download_url) {
-const dl = await fetch(meta.download_url, { cache: "no-store" });
-fileBytes = new Uint8Array(await dl.arrayBuffer());
-} else {
-throw new Error(⁠Không lấy được nội dung ${fileName}⁠);
-}
-const wb = XLSX.read(fileBytes, { type: "array" });
-const sheetName = kind === "TSCD"
-? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
-: (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
-const ws = wb.Sheets[sheetName];
-const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-let changedCount = 0;
-if (kind === "TSCD") {
-const locCol = findLocationCol(rows, 8, 12);
-for (let i = 6; i < rows.length; i++) {
-const code = norm(rows[i][4]);
-if (code && updatesMap.has(code)) {
-while (rows[i].length <= locCol) rows[i].push("");
-rows[i][locCol] = updatesMap.get(code);
-changedCount++;
-}
-}
-} else {
-const locCol = findLocationCol(rows, 9, 18);
-for (let i = 7; i < rows.length; i++) {
-const code1 = norm(rows[i][3]);
-const code2 = norm(rows[i][5]);
-const newLoc = updatesMap.get(code1) || updatesMap.get(code2);
-if (newLoc) {
-while (rows[i].length <= locCol) rows[i].push("");
-rows[i][locCol] = newLoc;
-changedCount++;
-}
-}
-}
-if (changedCount === 0) return { changedCount: 0, skipped: true };
-wb.Sheets[sheetName] = XLSX.utils.aoa_to_sheet(rows);
-const outBytes = new Uint8Array(XLSX.write(wb, { bookType: "xlsx", type: "array" }));
-const putRes = await fetch(apiUrl, {
-method: "PUT",
-headers: { ...headers, "Content-Type": "application/json" },
-body: JSON.stringify({
-message: ⁠Cap nhat vi tri ${changedCount} ma trong ${fileName}⁠,
-content: uint8ToBase64(outBytes),
-sha,
-branch: cfg.branch
-})
-});
-if (!putRes.ok) {
-const errText = await putRes.text().catch(() => "");
-throw new Error(⁠Ghi đè ${fileName} thất bại (HTTP ${putRes.status}) ${errText.slice(0, 80)}⁠);
-}
-parseExcelBuffer(outBytes.buffer, kind);
-return { changedCount, skipped: false };
-}
-window.syncAllToGithub = async function() {
-const cfg = loadGhConfig();
-if (!cfg.token) {
-document.getElementById("ghBox").classList.add("open");
-return alert("Hãy dán GitHub Personal Access Token (PAT) trước khi ghi đè!");
-}
-const tscdMap = new Map();
-const ccdcMap = new Map();
-for (const r of scanRows) {
-const k = norm(r.code);
-if (!k || !r.loc) continue;
-if (r.type === "TSCD") tscdMap.set(k, r.loc);
-else if (r.type === "CCDC") ccdcMap.set(k, r.loc);
-}
-if (!tscdMap.size && !ccdcMap.size) {
-return alert("Chưa có tài sản TSCD/CCDC nào trong danh sách quét để đồng bộ.");
-}
-setStatus("Đang ghi đè vị trí lên tscd.xlsx & ccdc.xlsx trên GitHub...");
-const notes = [];
-try {
-if (tscdMap.size) {
-const res = await ghCommitExcelUpdates("tscd.xlsx", "TSCD", tscdMap);
-notes.push(⁠tscd.xlsx: ${res.changedCount} dòng⁠);
-}
-if (ccdcMap.size) {
-const res = await ghCommitExcelUpdates("ccdc.xlsx", "CCDC", ccdcMap);
-notes.push(⁠ccdc.xlsx: ${res.changedCount} dòng⁠);
-}
-setStatus(⁠✅ Đã ghi đè thành công lên GitHub (${notes.join(", ")}).⁠);
-} catch (err) {
-setStatus(⁠❌ Lỗi ghi đè GitHub: ${err.message}⁠, true);
-}
-};
 function updateStats() {
 const hits = scanRows.filter(r => r.status === "Đã tìm thấy").length;
 document.getElementById("statCatalog").textContent = catalogList.length;
@@ -619,7 +434,15 @@ const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
 if (row) renderDetailCard(row, true);
 render();
 };
-window.updateActiveLocation = async function() {
+function updateCatalogLocationCache(codeNorm, newLoc) {
+const hit = db.get(codeNorm);
+if (!hit) return;
+hit.loc = newLoc;
+const kind = hit.type;
+const kindItems = catalogList.filter(x => x.type === kind);
+saveLocalCache(kind, kindItems).catch(() => {});
+}
+window.updateActiveLocation = function() {
 if (!activeCodeNorm) return alert("Hãy quét hoặc chọn một tài sản trước.");
 const input = document.getElementById("newLocInput");
 const newLoc = input.value.trim();
@@ -629,25 +452,9 @@ if (!row) return;
 row.loc = formatSecondBulletLoc(row.loc, newLoc);
 row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
 input.value = "";
+updateCatalogLocationCache(activeCodeNorm, row.loc);
 saveScanLocal(); render(); renderDetailCard(row, true);
-const cfg = loadGhConfig();
-if (cfg.token && (row.type === "TSCD" || row.type === "CCDC")) {
-const fileName = row.type === "TSCD" ? "tscd.xlsx" : "ccdc.xlsx";
-setStatus(⁠Đang ghi đè vị trí mới cho ${row.code} vào ${fileName} trên GitHub...⁠);
-try {
-const m = new Map([[norm(row.code), row.loc]]);
-const res = await ghCommitExcelUpdates(fileName, row.type, m);
-if (res.changedCount > 0) {
-setStatus(⁠✅ Đã cập nhật & ghi đè ${row.code} vào ${fileName} trên GitHub.⁠);
-} else {
-setStatus(⁠Đã lưu trên máy — không tìm thấy mã ${row.code} trong ${fileName}.⁠, true);
-}
-} catch (err) {
-setStatus(⁠Đã lưu trên máy, chưa ghi đè được GitHub: ${err.message}⁠, true);
-}
-} else {
-setStatus(⁠Đã cập nhật vị trí trên máy cho ${row.code}. (Bấm ⚙️ GitHub Sync để nhập Token ghi đè repo)⁠, false);
-}
+setStatus(⁠Đã ghi gạch đầu dòng vị trí mới vào kho máy cho ${row.code}.⁠, false);
 };
 window.renderSuggestions = function(val) {
 const box = document.getElementById("suggestBox");
@@ -783,8 +590,10 @@ let item = scanRows.find(x => norm(x.code) === k);
 const isDuplicate = Boolean(item);
 if (item) {
 item.count += 1; item.source = source; item.scannedAt = ts;
-if (manualLoc) item.loc = formatSecondBulletLoc(item.loc, manualLoc);
-else if (!item.loc && baseLoc) item.loc = baseLoc;
+if (manualLoc) {
+item.loc = formatSecondBulletLoc(item.loc, manualLoc);
+updateCatalogLocationCache(k, item.loc);
+} else if (!item.loc && baseLoc) item.loc = baseLoc;
 if (hit) { item.type = hit.type; item.name = hit.name; item.dept = hit.dept; item.owner = hit.owner; item.status = "Đã tìm thấy"; }
 } else {
 item = { code, type: hit ? hit.type : "CHƯA RÕ", name: hit ? hit.name : "", dept: hit ? hit.dept : "", owner: hit ? hit.owner : "", loc: baseLoc, status: hit ? "Đã tìm thấy" : "Không tìm thấy", source, scannedAt: ts, count: 1 };
@@ -1088,7 +897,6 @@ setStatus(⁠Không tải được danh mục trên repo (${failedFiles.join(", 
 }
 }
 updateBeepBtn();
-loadGhConfig();
 loadScanLocal();
 initSharedCatalog();
 </script>
