@@ -524,9 +524,19 @@ async function saveLocalCache(kind, items) {
 try {
 const idb = await openCatalogDb();
 idb.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(items, kind);
-} catch (_) {}
+} catch () {}
+try {
+localStorage.setItem(⁠${SCAN_KEY}_cat_${kind}⁠, JSON.stringify(items));
+} catch () {}
 }
 async function loadLocalCache() {
+for (const kind of ["TSCD", "CCDC"]) {
+try {
+const lsRaw = JSON.parse(localStorage.getItem(⁠${SCAN_KEY}_cat_${kind}⁠) || "null");
+if (Array.isArray(lsRaw) && lsRaw.length) applyItems(kind, lsRaw);
+} catch () {}
+}
+try {
 const idb = await openCatalogDb();
 const store = idb.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
 for (const kind of ["TSCD", "CCDC"]) {
@@ -537,6 +547,7 @@ r.onerror = () => res(null);
 });
 if (Array.isArray(items) && items.length) applyItems(kind, items);
 }
+} catch () {}
 }
 function rebuildCatalogIndex() {
 db.clear();
@@ -868,25 +879,29 @@ list.push(⁠https://raw.githubusercontent.com/${owner}/${owner}.github.io/maste
 }
 return [...new Set(list)];
 }
-async function fetchWithTimeout(url, ms = 4000) {
-const ctrl = new AbortController();
-const t = setTimeout(() => ctrl.abort(), ms);
-try {
-return await fetch(url, { cache: "no-store", signal: ctrl.signal });
-} finally {
-clearTimeout(t);
+function xhrFetch(url, responseType = "arraybuffer", ms = 5000) {
+return new Promise((resolve, reject) => {
+const xhr = new XMLHttpRequest();
+xhr.open("GET", url, true);
+xhr.responseType = responseType;
+xhr.timeout = ms;
+xhr.onload = () => {
+if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response);
+else reject(new Error(⁠HTTP ${xhr.status}⁠));
+};
+xhr.ontimeout = () => reject(new Error("timeout"));
+xhr.onerror = () => reject(new Error("lỗi mạng"));
+xhr.send();
+});
 }
-}
-async function fetchFirstAvailable(fileName, ms = 4000) {
+async function fetchFirstAvailable(fileName, responseType = "arraybuffer", ms = 5000) {
 const candidates = getRepoCandidates(fileName);
 let lastErr = "404";
 for (const url of candidates) {
 try {
-const res = await fetchWithTimeout(url, ms);
-if (res.ok) return res;
-lastErr = ⁠HTTP ${res.status}⁠;
+return await xhrFetch(url, responseType, ms);
 } catch (e) {
-lastErr = e && e.name === "AbortError" ? "timeout" : "lỗi mạng";
+lastErr = (e && e.message) || "lỗi mạng";
 }
 }
 throw new Error(lastErr);
@@ -947,8 +962,8 @@ setStatus(⁠Đã tải ${safeName} (đã gộp vị trí mới từ cache kho).
 return;
 }
 setStatus(⁠Đang tải ${safeName} từ GitHub...⁠);
-const res = await fetchFirstAvailable(safeName, 8000);
-const blob = await res.blob();
+const buf = await fetchFirstAvailable(safeName, "arraybuffer", 10000);
+const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 const url = URL.createObjectURL(blob);
 const a = document.createElement("a");
 a.href = url;
@@ -973,7 +988,7 @@ const loc = (document.getElementById("locInput").value.trim() || "KHO").replace(
 XLSX.writeFile(wb, ⁠scan-${loc}-${d}.xlsx⁠);
 }
 async function initSharedCatalog() {
-try { await Promise.race([loadLocalCache(), new Promise(r => setTimeout(r, 1200))]); } catch (_) {}
+try { await Promise.race([loadLocalCache(), new Promise(r => setTimeout(r, 1000))]); } catch (_) {}
 if (catalogList.length) {
 updateStats();
 document.getElementById("repoBadge").textContent = "Đang dùng cache máy";
@@ -985,14 +1000,14 @@ const syncTask = (async () => {
 for (const [kind, jsonName, xlsxName] of [["TSCD","tscd_cache.json","tscd.xlsx"],["CCDC","ccdc_cache.json","ccdc.xlsx"]]) {
 let okKind = false;
 try {
-const rJson = await fetchFirstAvailable(jsonName, 3500);
-const arr = await rJson.json();
+const rawJson = await fetchFirstAvailable(jsonName, "text", 3500);
+const arr = JSON.parse(rawJson);
 if (Array.isArray(arr) && arr.length) { applyItems(kind, arr); loadedRepo++; okKind = true; }
 } catch (_) {}
 if (!okKind) {
 try {
-const rXlsx = await fetchFirstAvailable(xlsxName, 5500);
-parseExcelBuffer(await rXlsx.arrayBuffer(), kind);
+const buf = await fetchFirstAvailable(xlsxName, "arraybuffer", 6000);
+parseExcelBuffer(buf, kind);
 loadedRepo++;
 okKind = true;
 } catch (e) {
@@ -1001,7 +1016,7 @@ failedFiles.push(⁠${xlsxName} (${e.message})⁠);
 }
 }
 })();
-await Promise.race([syncTask, new Promise(r => setTimeout(r, 9000))]);
+await Promise.race([syncTask, new Promise(r => setTimeout(r, 8500))]);
 updateStats();
 if (loadedRepo) {
 document.getElementById("repoBadge").textContent = "Đã đồng bộ GitHub";
