@@ -364,8 +364,8 @@ wasmPrepare({
 overrides: {
 locateFile: (path, prefix) =>
 path.endsWith(".wasm")
-? ⁠https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/reader/${path}⁠
-: ⁠${prefix}${path}⁠
+? https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/reader/${path}
+: ${prefix}${path}
 }
 });
 }
@@ -389,7 +389,7 @@ document.getElementById("statCatalog").textContent = catalogList.length;
 document.getElementById("statTotal").textContent = scanRows.length;
 document.getElementById("statHit").textContent = hits;
 document.getElementById("statMiss").textContent = scanRows.length - hits;
-document.getElementById("selInfo").textContent = ⁠Đã chọn: ${selectedCodes.size} dòng⁠;
+document.getElementById("selInfo").textContent = Đã chọn: ${selectedCodes.size} dòng;
 const chkAll = document.getElementById("chkAll");
 if (chkAll) chkAll.checked = scanRows.length > 0 && selectedCodes.size === scanRows.length;
 }
@@ -489,9 +489,9 @@ return out;
 window.downloadRepoFile = async function(fileName) {
 const safeName = fileName === "ccdc.xlsx" ? "ccdc.xlsx" : "tscd.xlsx";
 try {
-setStatus(⁠Đang tải ${safeName} từ GitHub...⁠);
-const res = await fetch(⁠./${safeName}⁠, { cache: "no-store" });
-if (!res.ok) throw new Error(⁠HTTP ${res.status}⁠);
+setStatus(Đang tải ${safeName} từ GitHub...);
+const res = await fetch(./${safeName}, { cache: "no-store" });
+if (!res.ok) throw new Error(HTTP ${res.status});
 const blob = await res.blob();
 const url = URL.createObjectURL(blob);
 const a = document.createElement("a");
@@ -501,9 +501,9 @@ document.body.appendChild(a);
 a.click();
 a.remove();
 setTimeout(() => URL.revokeObjectURL(url), 1000);
-setStatus(⁠Đã tải ${safeName}.⁠);
+setStatus(Đã tải ${safeName}.);
 } catch (err) {
-setStatus(⁠Không tải được ${safeName} (${err.message}) — kiểm tra file có tồn tại trên repo.⁠);
+setStatus(Không tải được ${safeName} (${err.message}) — kiểm tra file có tồn tại trên repo.);
 }
 };
 function findLocationCol(rows, headerMaxRow, fallbackIdx, kind = "") {
@@ -531,15 +531,15 @@ function formatSecondBulletLoc(currentLoc, newLoc) {
 const cleanNew = String(newLoc || "").trim().replace(/^[-•]\s*/, "");
 if (!cleanNew) return currentLoc;
 const lines = String(currentLoc || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-return ⁠${lines[0] || "Chưa rõ vị trí"}\n- ${cleanNew}⁠;
+return ${lines[0] || "Chưa rõ vị trí"}\n- ${cleanNew};
 }
 function renderDetailCard(row, isDuplicate = false) {
 const card = document.getElementById("detailCard");
 if (!row) { card.classList.remove("open"); return; }
 card.classList.add("open");
-document.getElementById("detCode").textContent = ⁠Mã tài sản: ${row.code}⁠;
+document.getElementById("detCode").textContent = Mã tài sản: ${row.code};
 const pill = document.getElementById("detDup");
-pill.textContent = isDuplicate ? ⁠Đã quét · Có trong danh sách (${row.count} lần)⁠ : "Mới thêm vào danh sách";
+pill.textContent = isDuplicate ? Đã quét · Có trong danh sách (${row.count} lần) : "Mới thêm vào danh sách";
 pill.classList.toggle("new", !isDuplicate);
 document.getElementById("detType").textContent = row.type || "CHƯA RÕ";
 document.getElementById("detName").textContent = row.name || "Chưa có trong danh mục";
@@ -564,7 +564,7 @@ row.loc = formatSecondBulletLoc(row.loc, newLoc);
 row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
 input.value = "";
 saveScanLocal(); render(); renderDetailCard(row, true);
-setStatus(⁠Đã ghi gạch đầu dòng vị trí mới cho ${row.code} (bấm "☁️ Lưu vào Excel GitHub" để đẩy lên kho).⁠, false);
+setStatus(Đã ghi gạch đầu dòng vị trí mới cho ${row.code} (bấm "☁️ Lưu vào Excel GitHub" để đẩy lên kho)., false);
 };
 window.pushActiveLocationToGitHub = async function() {
 if (!activeCodeNorm) return alert("Hãy quét hoặc chọn một tài sản trước.");
@@ -587,15 +587,15 @@ toggleGhPanel();
 return alert("Vui lòng nhập đủ Owner, Repo và GitHub Token trong mục ⚙️ GitHub Sync để ghi trực tiếp vào file Excel.");
 }
 const fileName = row.type === "TSCD" ? "tscd.xlsx" : "ccdc.xlsx";
-const apiUrl = ⁠https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${fileName}⁠;
+const apiUrl = https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${fileName};
 const headers = {
-"Authorization": ⁠Bearer ${cfg.token}⁠,
+"Authorization": Bearer ${cfg.token},
 "Accept": "application/vnd.github+json"
 };
 try {
-setStatus(⁠Đang đọc ${fileName} từ GitHub API...⁠);
-const getRes = await fetch(⁠${apiUrl}?ref=${encodeURIComponent(cfg.branch)}⁠, { headers, cache: "no-store" });
-if (!getRes.ok) throw new Error(⁠Đọc ${fileName} thất bại (HTTP ${getRes.status})⁠);
+setStatus(Đang đọc ${fileName} từ GitHub API...);
+const getRes = await fetch(${apiUrl}?ref=${encodeURIComponent(cfg.branch)}, { headers, cache: "no-store" });
+if (!getRes.ok) throw new Error(Đọc ${fileName} thất bại (HTTP ${getRes.status}));
 const fileMeta = await getRes.json();
 const rawBytes = base64ToUint8(fileMeta.content);
 const wb = XLSX.read(rawBytes, { type: "array" });
@@ -621,7 +621,7 @@ foundRowIdx = i; break;
 }
 }
 if (foundRowIdx < 0) {
-throw new Error(⁠Không tìm thấy mã ${row.code} trong sheet "${sheetName}" của ${fileName}⁠);
+throw new Error(Không tìm thấy mã ${row.code} trong sheet "${sheetName}" của ${fileName});
 }
 const cellRef = XLSX.utils.encode_cell({ r: foundRowIdx, c: locCol });
 ws[cellRef] = { t: "s", v: row.loc };
@@ -631,12 +631,12 @@ if (foundRowIdx > range.e.r) range.e.r = foundRowIdx;
 ws["!ref"] = XLSX.utils.encode_range(range);
 const outBytes = new Uint8Array(XLSX.write(wb, { bookType: "xlsx", type: "array" }));
 const putBody = {
-message: ⁠Cap nhat vi tri ${row.code} (${row.type})⁠,
+message: Cap nhat vi tri ${row.code} (${row.type}),
 content: uint8ToBase64(outBytes),
 sha: fileMeta.sha,
 branch: cfg.branch
 };
-setStatus(⁠Đang ghi ${fileName} lên GitHub...⁠);
+setStatus(Đang ghi ${fileName} lên GitHub...);
 const putRes = await fetch(apiUrl, {
 method: "PUT",
 headers: { ...headers, "Content-Type": "application/json" },
@@ -644,15 +644,15 @@ body: JSON.stringify(putBody)
 });
 if (!putRes.ok) {
 const errTxt = await putRes.text();
-throw new Error(⁠Ghi GitHub thất bại (HTTP ${putRes.status}): ${errTxt.slice(0, 120)}⁠);
+throw new Error(Ghi GitHub thất bại (HTTP ${putRes.status}): ${errTxt.slice(0, 120)});
 }
 const hit = db.get(targetNorm);
 if (hit) hit.loc = row.loc;
 const kindItems = catalogList.filter(x => x.type === row.type);
 saveLocalCache(row.type, kindItems).catch(() => {});
-setStatus(⁠Đã cập nhật vị trí ${row.code} trực tiếp vào ${fileName} trên GitHub!⁠, false);
+setStatus(Đã cập nhật vị trí ${row.code} trực tiếp vào ${fileName} trên GitHub!, false);
 } catch (err) {
-setStatus(⁠Lỗi đồng bộ GitHub: ${err.message}⁠, true);
+setStatus(Lỗi đồng bộ GitHub: ${err.message}, true);
 }
 };
 window.renderSuggestions = function(val) {
@@ -675,7 +675,7 @@ scored.sort((a, b) => b.score - a.score || a.item.code.localeCompare(b.item.code
 suggestMatches = scored.slice(0, 12).map(s => s.item);
 suggestIdx = suggestMatches.length ? 0 : -1;
 if (!suggestMatches.length) { box.classList.remove("open"); return; }
-box.innerHTML = suggestMatches.map((it, i) => ⁠ <div class="suggest-item ${i === suggestIdx ? "active" : ""}" onmousedown="pickSuggestion(${i})"> <div class="suggest-code">${esc(it.code)} · ${esc(it.type)}</div> <div class="suggest-meta">${esc(it.name || "")} ${it.loc ? "· [" + esc(it.loc) + "]" : ""}</div> </div>⁠).join("");
+box.innerHTML = suggestMatches.map((it, i) =>  <div class="suggest-item ${i === suggestIdx ? "active" : ""}" onmousedown="pickSuggestion(${i})"> <div class="suggest-code">${esc(it.code)} · ${esc(it.type)}</div> <div class="suggest-meta">${esc(it.name || "")} ${it.loc ? "· [" + esc(it.loc) + "]" : ""}</div> </div>).join("");
 box.classList.add("open");
 };
 window.pickSuggestion = function(idx) {
@@ -757,7 +757,7 @@ const locCol = findLocationCol(data, 9, 18, "CCDC");
 for (let i = 7; i < data.length; i++) {
 const code = String(data[i][3] || "").trim(), serial = String(data[i][5] || "").trim();
 if (!code && !serial) continue;
-items.push({ code: code || serial, serial, type: "CCDC", name: String(data[i][4]||"").trim() + (serial ? ⁠ (S/N: ${serial})⁠ : ""), dept: String(data[i][16]||"").trim(), owner: String(data[i][17]||"").trim(), loc: String(data[i][locCol]||"").trim() });
+items.push({ code: code || serial, serial, type: "CCDC", name: String(data[i][4]||"").trim() + (serial ?  (S/N: ${serial}) : ""), dept: String(data[i][16]||"").trim(), owner: String(data[i][17]||"").trim(), loc: String(data[i][locCol]||"").trim() });
 }
 }
 applyItems(kind, items);
@@ -801,8 +801,8 @@ document.getElementById("codeInput").value = "";
 document.getElementById("suggestBox").classList.remove("open");
 saveScanLocal(); render(); updateStats(); triggerFlash(); playBeep(Boolean(hit));
 renderDetailCard(item, isDuplicate);
-if (isDuplicate) setStatus(⁠Mã ${code} đã quét và có trong danh sách quét (lần thứ ${item.count}) — ${item.name || "Chưa có trong TSCD/CCDC"}.⁠, true);
-else setStatus(⁠${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"} (${item.loc})⁠, false);
+if (isDuplicate) setStatus(Mã ${code} đã quét và có trong danh sách quét (lần thứ ${item.count}) — ${item.name || "Chưa có trong TSCD/CCDC"}., true);
+else setStatus(${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"} (${item.loc}), false);
 };
 window.toggleRowSelect = function(code, checked) {
 const k = norm(code);
@@ -816,18 +816,18 @@ render(); updateStats();
 };
 window.deleteSelected = function() {
 if (!selectedCodes.size) return alert("Hãy tick chọn ít nhất 1 dòng cần xoá.");
-if (!confirm(⁠Xoá ${selectedCodes.size} dòng đã chọn khỏi danh sách quét?⁠)) return;
+if (!confirm(Xoá ${selectedCodes.size} dòng đã chọn khỏi danh sách quét?)) return;
 scanRows = scanRows.filter(r => !selectedCodes.has(norm(r.code)));
 if (activeCodeNorm && !scanRows.some(r => norm(r.code) === activeCodeNorm)) { activeCodeNorm = ""; renderDetailCard(null); }
 selectedCodes.clear(); saveScanLocal(); render(); updateStats(); setStatus("Đã xoá các dòng đã chọn.");
 };
 function render() {
 const tbody = document.getElementById("tbody");
-if (!scanRows.length) { tbody.innerHTML = ⁠<tr class="empty-row"><td colspan="12">Chưa có thiết bị nào được quét.</td></tr>⁠; return; }
+if (!scanRows.length) { tbody.innerHTML = <tr class="empty-row"><td colspan="12">Chưa có thiết bị nào được quét.</td></tr>; return; }
 tbody.innerHTML = scanRows.map((r, i) => {
 const k = norm(r.code);
 const isSel = selectedCodes.has(k), isAct = k === activeCodeNorm;
-return ⁠<tr class="${isSel ? "selected" : ""} ${isAct ? "active-row" : ""}" onclick="selectActiveRow('${esc(r.code)}')"> <td onclick="event.stopPropagation()"><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${esc(r.code)}', this.checked)"></td> <td>${i+1}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.type)}</td><td>${esc(r.name)}</td> <td>${esc(r.dept)}</td><td>${esc(r.owner)}</td><td class="loc-cell">${esc(r.loc)}</td> <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${esc(r.status)}</td> <td>${esc(r.source)}</td><td>${esc(r.scannedAt)}</td><td>${r.count}</td></tr>⁠;
+return <tr class="${isSel ? "selected" : ""} ${isAct ? "active-row" : ""}" onclick="selectActiveRow('${esc(r.code)}')"> <td onclick="event.stopPropagation()"><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${esc(r.code)}', this.checked)"></td> <td>${i+1}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.type)}</td><td>${esc(r.name)}</td> <td>${esc(r.dept)}</td><td>${esc(r.owner)}</td><td class="loc-cell">${esc(r.loc)}</td> <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${esc(r.status)}</td> <td>${esc(r.source)}</td><td>${esc(r.scannedAt)}</td><td>${r.count}</td></tr>;
 }).join("");
 }
 window.clearScan = function() {
@@ -905,16 +905,16 @@ formats: mode === "qr" ? MATRIX_FORMATS_BD : LINEAR_FORMATS_BD
 const engineLabel = detector ? "BarcodeDetector" : (wasmState === "ready" ? "ZXing-WASM" : "jsQR");
 if (mode === "barcode") {
 btnBar.classList.add("on"); btnBar.textContent = "⏹️ Tắt Barcode";
-setStatus(⁠Đang quét Barcode (${engineLabel}, WASM: ${wasmState}) — giữ dải ngang vào khung...⁠);
+setStatus(Đang quét Barcode (${engineLabel}, WASM: ${wasmState}) — giữ dải ngang vào khung...);
 loopTimer = setTimeout(scanLoop, 90);
 } else {
 btnQr.classList.add("on"); btnQr.textContent = "⏹️ Tắt QR";
-setStatus(⁠Đang quét QR/2D (${engineLabel}, WASM: ${wasmState})...⁠);
+setStatus(Đang quét QR/2D (${engineLabel}, WASM: ${wasmState})...);
 loopTimer = setTimeout(scanLoop, 90);
 }
 } catch (e) {
 stopCam();
-setStatus(⁠Camera lỗi (${e.name}) — dùng Chụp ảnh mã hoặc Nhập tay.⁠);
+setStatus(Camera lỗi (${e.name}) — dùng Chụp ảnh mã hoặc Nhập tay.);
 }
 };
 async function scanLoop() {
@@ -960,7 +960,7 @@ stopCam();
 return;
 }
 if (frameCount % 12 === 0) {
-setStatus(⁠Đang dò ${scanMode === "qr" ? "QR/2D" : "Barcode"} (WASM: ${wasmState}, khung #${frameCount}) — đưa sát tem hoặc bấm Chụp ảnh mã.⁠);
+setStatus(Đang dò ${scanMode === "qr" ? "QR/2D" : "Barcode"} (WASM: ${wasmState}, khung #${frameCount}) — đưa sát tem hoặc bấm Chụp ảnh mã.);
 }
 } finally {
 busy = false;
@@ -1010,7 +1010,7 @@ if (found) break;
 }
 URL.revokeObjectURL(url); input.value = "";
 if (found) window.addScan(found, "Ảnh chụp");
-else setStatus(⁠Không đọc được mã từ ảnh (WASM: ${wasmState}) — hãy crop sát tem rồi thử lại.⁠);
+else setStatus(Không đọc được mã từ ảnh (WASM: ${wasmState}) — hãy crop sát tem rồi thử lại.);
 };
 img.src = url;
 };
@@ -1022,22 +1022,22 @@ const ws = XLSX.utils.aoa_to_sheet([headers, ...body]);
 XLSX.utils.book_append_sheet(wb, ws, "Đã kiểm kê");
 const d = new Date().toISOString().slice(0,10).replace(/-/g,"");
 const loc = (document.getElementById("locInput").value.trim() || "KHO").replace(/[\/:*?"<>|]/g,"");
-XLSX.writeFile(wb, ⁠scan-${loc}-${d}.xlsx⁠);
+XLSX.writeFile(wb, scan-${loc}-${d}.xlsx);
 };
 async function initSharedCatalog() {
 try { await loadLocalCache(); } catch () {}
 let loadedRepo = 0;
 for (const [kind, jsonName, xlsxName] of [["TSCD","tscd_cache.json","tscd.xlsx"],["CCDC","ccdc_cache.json","ccdc.xlsx"]]) {
 try {
-const rXlsx = await fetch(⁠./${xlsxName}⁠, { cache: "no-store" });
+const rXlsx = await fetch(./${xlsxName}, { cache: "no-store" });
 if (rXlsx.ok) { parseExcelBuffer(await rXlsx.arrayBuffer(), kind); loadedRepo++; continue; }
-const rJson = await fetch(⁠./${jsonName}⁠, { cache: "no-store" });
+const rJson = await fetch(./${jsonName}, { cache: "no-store" });
 if (rJson.ok) { const arr = await rJson.json(); if (Array.isArray(arr) && arr.length) { applyItems(kind, arr); loadedRepo++; } }
 } catch () {}
 }
 updateStats();
 document.getElementById("repoBadge").textContent = loadedRepo ? "Đã đồng bộ GitHub" : (catalogList.length ? "Đang dùng cache máy" : "Chưa có dữ liệu");
-setStatus(catalogList.length ? ⁠Sẵn sàng — kho đối chiếu: ${catalogList.length} mục.⁠ : "Không tìm thấy tscd.xlsx / ccdc.xlsx trên repo.");
+setStatus(catalogList.length ? Sẵn sàng — kho đối chiếu: ${catalogList.length} mục. : "Không tìm thấy tscd.xlsx / ccdc.xlsx trên repo.");
 }
 updateBeepBtn();
 loadScanLocal();
