@@ -1,4 +1,4 @@
-html_code = r'''<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
@@ -647,11 +647,20 @@ window.updateAndPushLocation = async function() {
   };
 
   try {
-    setStatus(`Đã cập nhật trên máy — đang đọc ${fileName} từ GitHub API...`);
+    setStatus(`Đã cập nhật trên máy — đang đọc ${fileName} từ GitHub...`);
     const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch)}`, { headers, cache: "no-store" });
-    if (!getRes.ok) throw new Error(`Đọc ${fileName} thất bại (HTTP ${getRes.status})`);
+    if (!getRes.ok) throw new Error(`Đọc metadata ${fileName} thất bại (HTTP ${getRes.status})`);
     const fileMeta = await getRes.json();
-    const rawBytes = base64ToUint8(fileMeta.content);
+
+    // Tải file nhị phân thật để tránh giới hạn 1MB của GitHub Contents API
+    let rawBytes;
+    if (fileMeta.content && fileMeta.content.length > 0) {
+      rawBytes = base64ToUint8(fileMeta.content);
+    } else {
+      const binRes = await fetch(`./${fileName}?t=${Date.now()}`, { cache: "no-store" });
+      if (!binRes.ok) throw new Error(`Tải file ${fileName} thất bại (HTTP ${binRes.status})`);
+      rawBytes = new Uint8Array(await binRes.arrayBuffer());
+    }
 
     const wb = XLSX.read(rawBytes, { type: "array" });
     const targetNorm = norm(row.code);
@@ -1161,10 +1170,3 @@ initSharedCatalog();
 </script>
 </body>
 </html>
-'''
-
-with open("index-v2.html", "w", encoding="utf-8") as f:
-    f.write(html_code)
-
-print("Generated index-v2.html successfully, size:", len(html_code))
-
