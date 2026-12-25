@@ -1,369 +1,339 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>HTV Kiểm Kê Tài Sản — 3D QR &amp; Barcode</title>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <style>
-    :root {
-      --bg-1: #070b14;
-      --bg-2: #0f172a;
-      --glass-border: rgba(255, 255, 255, 0.14);
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --blue: #38bdf8;
-      --green: #34d399;
-      --amber: #fbbf24;
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
-    body {
-      margin: 0;
-      padding: 14px 12px 36px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: var(--text);
-      min-height: 100vh;
-      background:
-        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.22), transparent 36%),
-        radial-gradient(circle at 88% 18%, rgba(52, 211, 153, 0.18), transparent 34%),
-        radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.20), transparent 40%),
-        linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 100%);
-      background-attachment: fixed;
-      overflow-x: hidden;
-    }
-
-    .orb {
-      position: fixed; border-radius: 50%; filter: blur(50px); opacity: 0.35;
-      pointer-events: none; z-index: 0; animation: floatOrb 9s ease-in-out infinite alternate;
-    }
-    .orb-1 { width: 220px; height: 220px; background: #0ea5e9; top: -60px; left: -60px; }
-    .orb-2 { width: 200px; height: 200px; background: #10b981; bottom: -50px; right: -50px; animation-delay: -3s; }
-    @keyframes floatOrb {
-      from { transform: translate(0, 0) scale(1); }
-      to { transform: translate(22px, 18px) scale(1.08); }
-    }
-
-    .app { position: relative; z-index: 1; max-width: 980px; margin: auto; }
-
-    .hero {
-      background: linear-gradient(145deg, rgba(255,255,255,0.11), rgba(255,255,255,0.03));
-      border: 1px solid var(--glass-border); border-radius: 22px; padding: 18px;
-      margin-bottom: 14px; backdrop-filter: blur(16px);
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    }
-    .hero-title { display: flex; align-items: center; gap: 12px; }
-    .logo-3d {
-      width: 46px; height: 46px; border-radius: 14px;
-      background: linear-gradient(135deg, #38bdf8, #2563eb 65%, #10b981);
-      display: grid; place-items: center; font-weight: 900; font-size: 15px; color: #fff;
-      box-shadow: 0 10px 20px rgba(14, 165, 233, 0.35), inset 0 2px 3px rgba(255,255,255,0.45);
-      transform: rotate(-6deg);
-    }
-    .hero h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
-    .hero p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
-    .badge-sync {
-      font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 999px;
-      background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.4);
-      color: #6ee7b7; display: inline-flex; align-items: center; gap: 6px;
-    }
-    .dot {
-      width: 7px; height: 7px; border-radius: 50%; background: #34d399;
-      box-shadow: 0 0 10px #34d399; animation: pulseDot 1.6s infinite;
-    }
-    @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.4); opacity: 0.65; } }
-
-    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-    @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
-    .stat-card {
-      background: linear-gradient(155deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02));
-      border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px 14px;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.16);
-    }
-    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .stat-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
-    .stat-val.blue { color: var(--blue); }
-    .stat-val.green { color: var(--green); }
-    .stat-val.amber { color: var(--amber); }
-
-    .panel {
-      background: linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,255,255,0.025));
-      border: 1px solid var(--glass-border); border-radius: 22px; padding: 14px;
-      backdrop-filter: blur(16px);
-      box-shadow: 0 20px 44px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.18);
-    }
-
-    .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; margin-bottom: 12px; }
-    .btn3d {
-      border: none; border-radius: 13px; padding: 11px 10px; font-size: 13px; font-weight: 800; color: #fff;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-      transition: transform 0.1s ease, box-shadow 0.1s ease; user-select: none;
-    }
-    .btn3d:active { transform: translateY(3px); }
-    .btn-qr { background: linear-gradient(180deg, #38bdf8, #0284c7); box-shadow: 0 5px 0 #0369a1, 0 10px 22px rgba(14,165,233,0.38); }
-    .btn-bar { background: linear-gradient(180deg, #a78bfa, #7c3aed); box-shadow: 0 5px 0 #5b21b6, 0 10px 22px rgba(124,58,237,0.38); }
-    .btn-qr.on, .btn-bar.on { background: linear-gradient(180deg, #f43f5e, #be123c); box-shadow: 0 5px 0 #881337, 0 10px 22px rgba(244,63,94,0.38); }
-    .btn-ok { background: linear-gradient(180deg, #34d399, #059669); box-shadow: 0 5px 0 #047857, 0 10px 20px rgba(16,185,129,0.32); }
-    .btn-sec { background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.07)); border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 5px 0 rgba(0,0,0,0.38); }
-    .btn-gh { background: linear-gradient(180deg, #f59e0b, #d97706); box-shadow: 0 5px 0 #b45309, 0 10px 20px rgba(245,158,11,0.3); }
-    .btn-warn { background: linear-gradient(180deg, #fb7185, #be123c); box-shadow: 0 5px 0 #881337; }
-
-    #camBox {
-      display: none; margin: 4px 0 14px; scroll-margin-top: 10px; border-radius: 18px; overflow: hidden;
-      background: #000; border: 1px solid rgba(56, 189, 248, 0.5);
-      box-shadow: 0 0 28px rgba(56,189,248,0.25), 0 14px 30px rgba(0,0,0,0.5);
-    }
-    #camBox.bar-mode { border-color: rgba(167, 139, 250, 0.65); box-shadow: 0 0 28px rgba(167,139,250,0.28), 0 14px 30px rgba(0,0,0,0.5); }
-    .cam-card { position: relative; width: 100%; max-height: 52vh; overflow: hidden; }
-    video { width: 100%; height: 52vh; max-height: 310px; display: block; object-fit: cover; }
-    .scan-overlay {
-      position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center;
-      justify-content: center; background: radial-gradient(circle, transparent 42%, rgba(0,0,0,0.42) 100%);
-    }
-    .scan-frame {
-      position: relative; width: min(64vw, 220px); height: min(64vw, 220px); border-radius: 18px;
-      box-shadow: 0 0 0 999px rgba(0,0,0,0.25); animation: focusPulse 1.8s ease-in-out infinite;
-      transition: width 0.2s, height 0.2s;
-    }
-    .scan-frame.bar { width: min(88vw, 350px); height: 118px; }
-    .corner { position: absolute; width: 26px; height: 26px; border-color: #34d399; border-style: solid; filter: drop-shadow(0 0 6px #34d399); }
-    .tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 14px; }
-    .tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 14px; }
-    .bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-bottom-left-radius: 14px; }
-    .br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-bottom-right-radius: 14px; }
-    .laser {
-      position: absolute; left: 6%; right: 6%; height: 3px;
-      background: linear-gradient(90deg, transparent, #34d399 20%, #d1fae5 50%, #34d399 80%, transparent);
-      box-shadow: 0 0 14px #34d399, 0 0 28px rgba(52,211,153,0.9);
-      animation: sweepBeam 2s ease-in-out infinite alternate;
-    }
-    .scan-flash { position: absolute; inset: 0; background: rgba(52,211,153,0.38); opacity: 0; transition: opacity 0.18s ease; pointer-events: none; }
-    .scan-flash.on { opacity: 1; }
-    @keyframes sweepBeam { 0% { top: 8%; } 100% { top: 90%; } }
-    @keyframes focusPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
-
-    .gh-box {
-      display: none; margin-bottom: 12px; padding: 12px 14px; border-radius: 16px;
-      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(251, 191, 36, 0.45);
-    }
-    .gh-box.open { display: block; }
-    .gh-box-title { font-size: 13px; font-weight: 800; color: #fde68a; margin-bottom: 8px; }
-    .gh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
-
-    .input-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; position: relative; }
-    .search-wrap { position: relative; flex: 1; min-width: 210px; }
-    .field {
-      width: 100%;
-      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 12px; padding: 11px 12px; font-size: 14px; color: #fff; outline: none;
-    }
-    .field:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(56,189,248,0.22); }
-    .field::placeholder { color: #64748b; }
-
-    .suggest-box {
-      display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 50;
-      max-height: 260px; overflow-y: auto; border-radius: 14px;
-      background: #0b1324; border: 1px solid rgba(56, 189, 248, 0.45);
-      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.65);
-    }
-    .suggest-box.open { display: block; }
-    .suggest-item {
-      padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.07);
-      cursor: pointer; display: flex; flex-direction: column; gap: 2px;
-    }
-    .suggest-item:last-child { border-bottom: none; }
-    .suggest-item:hover, .suggest-item.active { background: rgba(56, 189, 248, 0.18); }
-    .suggest-code { font-size: 13px; font-weight: 800; color: #7dd3fc; }
-    .suggest-meta { font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    #status {
-      padding: 10px 13px; border-radius: 12px; background: rgba(14, 165, 233, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.32); color: #bae6fd; font-size: 13px; font-weight: 600; margin-bottom: 12px;
-    }
-    #status.dup { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
-
-    .detail-card {
-      display: none; margin-bottom: 12px; padding: 13px 14px; border-radius: 16px;
-      background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.72));
-      border: 1px solid rgba(56, 189, 248, 0.38);
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
-    }
-    .detail-card.open { display: block; }
-    .detail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-    .detail-code { font-size: 15px; font-weight: 900; color: #7dd3fc; }
-    .dup-pill {
-      font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
-      background: rgba(251, 191, 36, 0.2); border: 1px solid rgba(251, 191, 36, 0.6); color: #fde68a;
-    }
-    .dup-pill.new { background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; }
-    .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; font-size: 12px; margin-bottom: 10px; }
-    .detail-item { padding: 8px 10px; border-radius: 11px; background: rgba(7, 11, 20, 0.55); border: 1px solid rgba(255,255,255,0.08); }
-    .detail-item span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; margin-bottom: 2px; }
-    .detail-loc-val { white-space: pre-line; font-weight: 700; color: #f8fafc; line-height: 1.45; }
-    .update-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-
-    .table-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
-    .table-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .btn-mini { padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; border: 1px solid rgba(255,255,255,0.16); cursor: pointer; color: #fff; background: rgba(255,255,255,0.1); }
-    .btn-mini.danger { background: rgba(244,63,94,0.22); border-color: rgba(251,113,133,0.5); color: #fecdd3; }
-
-    .tbl-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--glass-border); background: rgba(7, 11, 20, 0.55); }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: left; white-space: nowrap; }
-    td.loc-cell { white-space: pre-line; line-height: 1.4; min-width: 150px; }
-    th { background: rgba(255,255,255,0.06); color: #cbd5e1; font-weight: 700; position: sticky; top: 0; }
-    tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
-    tbody tr.selected { background: rgba(244, 63, 94, 0.14); }
-    tbody tr.active-row { outline: 1px solid rgba(56, 189, 248, 0.7); background: rgba(56, 189, 248, 0.12); }
-    input[type="checkbox"] { width: 16px; height: 16px; accent-color: #fb7185; cursor: pointer; vertical-align: middle; }
-    .hit { color: #34d399; font-weight: 800; }
-    .miss { color: #fb7185; font-weight: 800; }
-    .empty-row td { text-align: center; color: var(--muted); padding: 20px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HTV Kiểm Kê Tài Sản — 3D QR & Barcode</title>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root {
+--bg-1: #070b14;
+--bg-2: #0f172a;
+--glass-border: rgba(255, 255, 255, 0.14);
+--text: #f1f5f9;
+--muted: #94a3b8;
+--blue: #38bdf8;
+--green: #34d399;
+--amber: #fbbf24;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+margin: 0;
+padding: 14px 12px 36px;
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+color: var(--text);
+min-height: 100vh;
+background:
+radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.22), transparent 36%),
+radial-gradient(circle at 88% 18%, rgba(52, 211, 153, 0.18), transparent 34%),
+radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.20), transparent 40%),
+linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 100%);
+background-attachment: fixed;
+overflow-x: hidden;
+}
+.orb {
+position: fixed; border-radius: 50%; filter: blur(50px); opacity: 0.35;
+pointer-events: none; z-index: 0; animation: floatOrb 9s ease-in-out infinite alternate;
+}
+.orb-1 { width: 220px; height: 220px; background: #0ea5e9; top: -60px; left: -60px; }
+.orb-2 { width: 200px; height: 200px; background: #10b981; bottom: -50px; right: -50px; animation-delay: -3s; }
+@keyframes floatOrb {
+from { transform: translate(0, 0) scale(1); }
+to { transform: translate(22px, 18px) scale(1.08); }
+}
+.app { position: relative; z-index: 1; max-width: 980px; margin: auto; }
+.hero {
+background: linear-gradient(145deg, rgba(255,255,255,0.11), rgba(255,255,255,0.03));
+border: 1px solid var(--glass-border); border-radius: 22px; padding: 18px;
+margin-bottom: 14px; backdrop-filter: blur(16px);
+box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.hero-title { display: flex; align-items: center; gap: 12px; }
+.logo-3d {
+width: 46px; height: 46px; border-radius: 14px;
+background: linear-gradient(135deg, #38bdf8, #2563eb 65%, #10b981);
+display: grid; place-items: center; font-weight: 900; font-size: 15px; color: #fff;
+box-shadow: 0 10px 20px rgba(14, 165, 233, 0.35), inset 0 2px 3px rgba(255,255,255,0.45);
+transform: rotate(-6deg);
+}
+.hero h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+.hero p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+.badge-sync {
+font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 999px;
+background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.4);
+color: #6ee7b7; display: inline-flex; align-items: center; gap: 6px;
+}
+.dot {
+width: 7px; height: 7px; border-radius: 50%; background: #34d399;
+box-shadow: 0 0 10px #34d399; animation: pulseDot 1.6s infinite;
+}
+@keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.4); opacity: 0.65; } }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+@media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+.stat-card {
+background: linear-gradient(155deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02));
+border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px 14px;
+box-shadow: 0 10px 24px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.16);
+}
+.stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+.stat-val.blue { color: var(--blue); }
+.stat-val.green { color: var(--green); }
+.stat-val.amber { color: var(--amber); }
+.panel {
+background: linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,255,255,0.025));
+border: 1px solid var(--glass-border); border-radius: 22px; padding: 14px;
+backdrop-filter: blur(16px);
+box-shadow: 0 20px 44px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.18);
+}
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; margin-bottom: 12px; }
+.btn3d {
+border: none; border-radius: 13px; padding: 11px 10px; font-size: 13px; font-weight: 800; color: #fff;
+cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+transition: transform 0.1s ease, box-shadow 0.1s ease; user-select: none;
+}
+.btn3d:active { transform: translateY(3px); }
+.btn-qr { background: linear-gradient(180deg, #38bdf8, #0284c7); box-shadow: 0 5px 0 #0369a1, 0 10px 22px rgba(14,165,233,0.38); }
+.btn-bar { background: linear-gradient(180deg, #a78bfa, #7c3aed); box-shadow: 0 5px 0 #5b21b6, 0 10px 22px rgba(124,58,237,0.38); }
+.btn-qr.on, .btn-bar.on { background: linear-gradient(180deg, #f43f5e, #be123c); box-shadow: 0 5px 0 #881337, 0 10px 22px rgba(244,63,94,0.38); }
+.btn-ok { background: linear-gradient(180deg, #34d399, #059669); box-shadow: 0 5px 0 #047857, 0 10px 20px rgba(16,185,129,0.32); }
+.btn-sec { background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.07)); border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 5px 0 rgba(0,0,0,0.38); }
+.btn-gh { background: linear-gradient(180deg, #f59e0b, #d97706); box-shadow: 0 5px 0 #b45309, 0 10px 20px rgba(245,158,11,0.3); }
+.btn-warn { background: linear-gradient(180deg, #fb7185, #be123c); box-shadow: 0 5px 0 #881337; }
+#camBox {
+display: none; margin: 4px 0 14px; scroll-margin-top: 10px; border-radius: 18px; overflow: hidden;
+background: #000; border: 1px solid rgba(56, 189, 248, 0.5);
+box-shadow: 0 0 28px rgba(56,189,248,0.25), 0 14px 30px rgba(0,0,0,0.5);
+}
+#camBox.bar-mode { border-color: rgba(167, 139, 250, 0.65); box-shadow: 0 0 28px rgba(167,139,250,0.28), 0 14px 30px rgba(0,0,0,0.5); }
+.cam-card { position: relative; width: 100%; max-height: 52vh; overflow: hidden; }
+video { width: 100%; height: 52vh; max-height: 310px; display: block; object-fit: cover; }
+.scan-overlay {
+position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center;
+justify-content: center; background: radial-gradient(circle, transparent 42%, rgba(0,0,0,0.42) 100%);
+}
+.scan-frame {
+position: relative; width: min(64vw, 220px); height: min(64vw, 220px); border-radius: 18px;
+box-shadow: 0 0 0 999px rgba(0,0,0,0.25); animation: focusPulse 1.8s ease-in-out infinite;
+transition: width 0.2s, height 0.2s;
+}
+.scan-frame.bar { width: min(88vw, 350px); height: 118px; }
+.corner { position: absolute; width: 26px; height: 26px; border-color: #34d399; border-style: solid; filter: drop-shadow(0 0 6px #34d399); }
+.tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 14px; }
+.tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 14px; }
+.bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-bottom-left-radius: 14px; }
+.br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-bottom-right-radius: 14px; }
+.laser {
+position: absolute; left: 6%; right: 6%; height: 3px;
+background: linear-gradient(90deg, transparent, #34d399 20%, #d1fae5 50%, #34d399 80%, transparent);
+box-shadow: 0 0 14px #34d399, 0 0 28px rgba(52,211,153,0.9);
+animation: sweepBeam 2s ease-in-out infinite alternate;
+}
+.scan-flash { position: absolute; inset: 0; background: rgba(52,211,153,0.38); opacity: 0; transition: opacity 0.18s ease; pointer-events: none; }
+.scan-flash.on { opacity: 1; }
+@keyframes sweepBeam { 0% { top: 8%; } 100% { top: 90%; } }
+@keyframes focusPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+.gh-box {
+display: none; margin-bottom: 12px; padding: 12px 14px; border-radius: 16px;
+background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(251, 191, 36, 0.45);
+}
+.gh-box.open { display: block; }
+.gh-box-title { font-size: 13px; font-weight: 800; color: #fde68a; margin-bottom: 8px; }
+.gh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.input-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; position: relative; }
+.search-wrap { position: relative; flex: 1; min-width: 210px; }
+.field {
+width: 100%;
+background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.16);
+border-radius: 12px; padding: 11px 12px; font-size: 14px; color: #fff; outline: none;
+}
+.field:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(56,189,248,0.22); }
+.field::placeholder { color: #64748b; }
+.suggest-box {
+display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 50;
+max-height: 260px; overflow-y: auto; border-radius: 14px;
+background: #0b1324; border: 1px solid rgba(56, 189, 248, 0.45);
+box-shadow: 0 18px 36px rgba(0, 0, 0, 0.65);
+}
+.suggest-box.open { display: block; }
+.suggest-item {
+padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.07);
+cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+}
+.suggest-item:last-child { border-bottom: none; }
+.suggest-item:hover, .suggest-item.active { background: rgba(56, 189, 248, 0.18); }
+.suggest-code { font-size: 13px; font-weight: 800; color: #7dd3fc; }
+.suggest-meta { font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status {
+padding: 10px 13px; border-radius: 12px; background: rgba(14, 165, 233, 0.14);
+border: 1px solid rgba(56, 189, 248, 0.32); color: #bae6fd; font-size: 13px; font-weight: 600; margin-bottom: 12px;
+}
+#status.dup { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
+.detail-card {
+display: none; margin-bottom: 12px; padding: 13px 14px; border-radius: 16px;
+background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.72));
+border: 1px solid rgba(56, 189, 248, 0.38);
+box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+}
+.detail-card.open { display: block; }
+.detail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.detail-code { font-size: 15px; font-weight: 900; color: #7dd3fc; }
+.dup-pill {
+font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+background: rgba(251, 191, 36, 0.2); border: 1px solid rgba(251, 191, 36, 0.6); color: #fde68a;
+}
+.dup-pill.new { background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; font-size: 12px; margin-bottom: 10px; }
+.detail-item { padding: 8px 10px; border-radius: 11px; background: rgba(7, 11, 20, 0.55); border: 1px solid rgba(255,255,255,0.08); }
+.detail-item span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; margin-bottom: 2px; }
+.detail-loc-val { white-space: pre-line; font-weight: 700; color: #f8fafc; line-height: 1.45; }
+.update-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.table-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+.table-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-mini { padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; border: 1px solid rgba(255,255,255,0.16); cursor: pointer; color: #fff; background: rgba(255,255,255,0.1); }
+.btn-mini.danger { background: rgba(244,63,94,0.22); border-color: rgba(251,113,133,0.5); color: #fecdd3; }
+.tbl-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--glass-border); background: rgba(7, 11, 20, 0.55); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: left; white-space: nowrap; }
+td.loc-cell { white-space: pre-line; line-height: 1.4; min-width: 150px; }
+th { background: rgba(255,255,255,0.06); color: #cbd5e1; font-weight: 700; position: sticky; top: 0; }
+tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
+tbody tr.selected { background: rgba(244, 63, 94, 0.14); }
+tbody tr.active-row { outline: 1px solid rgba(56, 189, 248, 0.7); background: rgba(56, 189, 248, 0.12); }
+input[type="checkbox"] { width: 16px; height: 16px; accent-color: #fb7185; cursor: pointer; vertical-align: middle; }
+.hit { color: #34d399; font-weight: 800; }
+.miss { color: #fb7185; font-weight: 800; }
+.empty-row td { text-align: center; color: var(--muted); padding: 20px; }
+</style>
 </head>
 <body>
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
-
-  <div class="app">
-    <div class="hero">
-      <div class="hero-title">
-        <div class="logo-3d">HTV</div>
-        <div>
-          <h1>KIỂM KÊ TÀI SẢN 3D</h1>
-          <p>Trung tâm Phát hình Tư liệu · QR &amp; Barcode</p>
-        </div>
-      </div>
-      <div class="badge-sync"><span class="dot"></span><span id="repoBadge">Đang kết nối kho...</span></div>
-    </div>
-
-    <div class="stats">
-      <div class="stat-card"><div class="stat-label">Kho đối chiếu</div><div class="stat-val blue" id="statCatalog">0</div></div>
-      <div class="stat-card"><div class="stat-label">Đã quét</div><div class="stat-val" id="statTotal">0</div></div>
-      <div class="stat-card"><div class="stat-label">Đã tìm thấy</div><div class="stat-val green" id="statHit">0</div></div>
-      <div class="stat-card"><div class="stat-label">Chưa rõ</div><div class="stat-val amber" id="statMiss">0</div></div>
-    </div>
-
-    <div class="panel">
-      <div class="actions">
-        <button class="btn3d btn-qr" id="btnQr" onclick="toggleCam('qr')">▦ Quét QR</button>
-        <button class="btn3d btn-bar" id="btnBar" onclick="toggleCam('barcode')">▮▯ Quét Barcode</button>
-        <button class="btn3d btn-sec" id="btnBeep" onclick="toggleBeep()">🔊 Bíp: BẬT</button>
-        <button class="btn3d btn-sec" onclick="document.getElementById('imgPick').click()">🖼️ Chụp ảnh mã</button>
-        <input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
-        <button class="btn3d btn-ok" onclick="exportXlsx()">📥 Xuất .xlsx</button>
-        <button class="btn3d btn-sec" onclick="downloadRepoFile('tscd.xlsx')">⬇️ Tải TSCD.xlsx</button>
-        <button class="btn3d btn-sec" onclick="downloadRepoFile('ccdc.xlsx')">⬇️ Tải CCDC.xlsx</button>
-        <button class="btn3d btn-gh" onclick="toggleGhPanel()">⚙️ GitHub Sync</button>
-        <button class="btn3d btn-warn" onclick="clearScan()">🗑️ Xoá tất cả</button>
-      </div>
-
-      <div class="gh-box" id="ghBox">
-        <div class="gh-box-title">Cấu hình ghi trực tiếp vị trí vào file Excel trên GitHub</div>
-        <div class="gh-grid">
-          <input class="field" id="ghOwner" placeholder="Owner (vd: 013-qr)">
-          <input class="field" id="ghRepo" placeholder="Repo (vd: 013-qr.github.io)">
-          <input class="field" id="ghBranch" placeholder="Branch (vd: main)" value="main">
-        </div>
-        <div class="input-row" style="margin-bottom:0">
-          <input class="field" id="ghToken" type="password" placeholder="GitHub Personal Access Token (quyền repo / Contents write)" style="flex:1;min-width:220px">
-          <button class="btn3d btn-ok" onclick="saveGhConfig()">💾 Lưu cấu hình</button>
-          <button class="btn3d btn-sec" onclick="clearGhToken()">Xoá Token</button>
-        </div>
-      </div>
-
-      <div id="camBox">
-        <div class="cam-card">
-          <video id="video" playsinline webkit-playsinline autoplay muted></video>
-          <div class="scan-overlay">
-            <div class="scan-frame" id="scanFrame">
-              <span class="corner tl"></span><span class="corner tr"></span>
-              <span class="corner bl"></span><span class="corner br"></span>
-              <div class="laser"></div>
-            </div>
-          </div>
-          <div class="scan-flash" id="scanFlash"></div>
-        </div>
-      </div>
-
-      <div class="input-row">
-        <div class="search-wrap">
-          <input class="field" id="codeInput" autocomplete="off" placeholder="Nhập / dán Số hiệu, Barcode hoặc tên thiết bị..."
-            oninput="renderSuggestions(this.value)"
-            onfocus="renderSuggestions(this.value)"
-            onkeydown="handleCodeKey(event)">
-          <div class="suggest-box" id="suggestBox"></div>
-        </div>
-        <input class="field" id="locInput" value="" placeholder="Vị trí mặc định (trống = Excel)" style="width:205px">
-        <button class="btn3d btn-sec" onclick="addScan(document.getElementById('codeInput').value,'Nhập tay')">＋ Thêm</button>
-      </div>
-
-      <div id="status">Đang tải danh mục TSCD &amp; CCDC từ GitHub...</div>
-
-      <div class="detail-card" id="detailCard">
-        <div class="detail-top">
-          <div class="detail-code" id="detCode">Mã tài sản: —</div>
-          <div class="dup-pill" id="detDup">Chưa có trong danh sách</div>
-        </div>
-        <div class="detail-grid">
-          <div class="detail-item"><span>Loại tài sản</span><strong id="detType">—</strong></div>
-          <div class="detail-item"><span>Tên tài sản</span><strong id="detName">—</strong></div>
-          <div class="detail-item"><span>Phòng</span><strong id="detDept">—</strong></div>
-          <div class="detail-item"><span>Người quản lý</span><strong id="detOwner">—</strong></div>
-          <div class="detail-item" style="grid-column: 1 / -1;">
-            <span>Vị trí / Chỗ đặt hiện tại</span>
-            <div class="detail-loc-val" id="detLoc">—</div>
-          </div>
-        </div>
-        <div class="update-row">
-          <input class="field" id="newLocInput" placeholder="Nhập vị trí mới để ghi gạch đầu dòng thứ 2..." style="flex:1;min-width:210px"
-            onkeydown="if(event.key==='Enter') updateActiveLocation()">
-          <button class="btn3d btn-ok" onclick="updateActiveLocation()">↻ Cập nhật vị trí</button>
-          <button class="btn3d btn-gh" onclick="pushActiveLocationToGitHub()">☁️ Lưu vào Excel GitHub</button>
-        </div>
-      </div>
-
-      <canvas id="cvs" style="display:none"></canvas>
-
-      <div class="table-bar">
-        <span id="selInfo">Đã chọn: 0 dòng</span>
-        <div class="table-bar-actions">
-          <button class="btn-mini" onclick="toggleSelectAll(true)">Chọn hết</button>
-          <button class="btn-mini" onclick="toggleSelectAll(false)">Bỏ chọn</button>
-          <button class="btn-mini danger" onclick="deleteSelected()">Xoá dòng đã chọn</button>
-        </div>
-      </div>
-
-      <div class="tbl-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th style="width:36px"><input type="checkbox" id="chkAll" onchange="toggleSelectAll(this.checked)"></th>
-              <th>STT</th><th>Số hiệu</th><th>Loại tài sản</th><th>Tên tài sản</th><th>Phòng</th>
-              <th>Người QL</th><th>Vị trí / Chỗ đặt</th><th>Kết quả</th><th>Nguồn</th><th>Lúc quét</th><th>Số lần quét</th>
-            </tr>
-          </thead>
-          <tbody id="tbody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="app">
+<div class="hero">
+<div class="hero-title">
+<div class="logo-3d">HTV</div>
+<div>
+<h1>KIỂM KÊ TÀI SẢN 3D</h1>
+<p>Trung tâm Phát hình Tư liệu · QR & Barcode</p>
+</div>
+</div>
+<div class="badge-sync"><span class="dot"></span><span id="repoBadge">Đang kết nối kho...</span></div>
+</div>
+<div class="stats">
+<div class="stat-card"><div class="stat-label">Kho đối chiếu</div><div class="stat-val blue" id="statCatalog">0</div></div>
+<div class="stat-card"><div class="stat-label">Đã quét</div><div class="stat-val" id="statTotal">0</div></div>
+<div class="stat-card"><div class="stat-label">Đã tìm thấy</div><div class="stat-val green" id="statHit">0</div></div>
+<div class="stat-card"><div class="stat-label">Chưa rõ</div><div class="stat-val amber" id="statMiss">0</div></div>
+</div>
+<div class="panel">
+<div class="actions">
+<button class="btn3d btn-qr" id="btnQr" onclick="toggleCam('qr')">▦ Quét QR</button>
+<button class="btn3d btn-bar" id="btnBar" onclick="toggleCam('barcode')">▮▯ Quét Barcode</button>
+<button class="btn3d btn-sec" id="btnBeep" onclick="toggleBeep()">🔊 Bíp: BẬT</button>
+<button class="btn3d btn-sec" onclick="document.getElementById('imgPick').click()">🖼️ Chụp ảnh mã</button>
+<input type="file" id="imgPick" accept="image/*" capture="environment" style="display:none" onchange="decodeImg(this)">
+<button class="btn3d btn-ok" onclick="exportXlsx()">📥 Xuất .xlsx</button>
+<button class="btn3d btn-sec" onclick="downloadRepoFile('tscd.xlsx')">⬇️ Tải TSCD.xlsx</button>
+<button class="btn3d btn-sec" onclick="downloadRepoFile('ccdc.xlsx')">⬇️ Tải CCDC.xlsx</button>
+<button class="btn3d btn-gh" onclick="toggleGhPanel()">⚙️ GitHub Sync</button>
+<button class="btn3d btn-warn" onclick="clearScan()">🗑️ Xoá tất cả</button>
+</div>
+<div class="gh-box" id="ghBox">
+<div class="gh-box-title">Cấu hình ghi trực tiếp vị trí vào file Excel trên GitHub</div>
+<div class="gh-grid">
+<input class="field" id="ghOwner" placeholder="Owner (vd: pandadi2013-qr)">
+<input class="field" id="ghRepo" placeholder="Repo (vd: quettaisan)">
+<input class="field" id="ghBranch" placeholder="Branch (vd: main)" value="main">
+</div>
+<div class="input-row" style="margin-bottom:0">
+<input class="field" id="ghToken" type="password" placeholder="GitHub Personal Access Token (quyền repo / Contents write)" style="flex:1;min-width:220px">
+<button class="btn3d btn-ok" onclick="saveGhConfig()">💾 Lưu cấu hình</button>
+<button class="btn3d btn-sec" onclick="clearGhToken()">Xoá Token</button>
+</div>
+</div>
+<div id="camBox">
+<div class="cam-card">
+<video id="video" playsinline webkit-playsinline autoplay muted></video>
+<div class="scan-overlay">
+<div class="scan-frame" id="scanFrame">
+<span class="corner tl"></span><span class="corner tr"></span>
+<span class="corner bl"></span><span class="corner br"></span>
+<div class="laser"></div>
+</div>
+</div>
+<div class="scan-flash" id="scanFlash"></div>
+</div>
+</div>
+<div class="input-row">
+<div class="search-wrap">
+<input class="field" id="codeInput" autocomplete="off" placeholder="Nhập / dán Số hiệu, Barcode hoặc tên thiết bị..."
+oninput="renderSuggestions(this.value)"
+onfocus="renderSuggestions(this.value)"
+onkeydown="handleCodeKey(event)">
+<div class="suggest-box" id="suggestBox"></div>
+</div>
+<input class="field" id="locInput" value="" placeholder="Vị trí mặc định (trống = Excel)" style="width:205px">
+<button class="btn3d btn-sec" onclick="addScan(document.getElementById('codeInput').value,'Nhập tay')">＋ Thêm</button>
+</div>
+<div id="status">Đang tải danh mục TSCD & CCDC từ GitHub...</div>
+<div class="detail-card" id="detailCard">
+<div class="detail-top">
+<div class="detail-code" id="detCode">Mã tài sản: —</div>
+<div class="dup-pill" id="detDup">Chưa có trong danh sách</div>
+</div>
+<div class="detail-grid">
+<div class="detail-item"><span>Loại tài sản</span><strong id="detType">—</strong></div>
+<div class="detail-item"><span>Tên tài sản</span><strong id="detName">—</strong></div>
+<div class="detail-item"><span>Phòng</span><strong id="detDept">—</strong></div>
+<div class="detail-item"><span>Người quản lý</span><strong id="detOwner">—</strong></div>
+<div class="detail-item" style="grid-column: 1 / -1;">
+<span>Vị trí / Chỗ đặt hiện tại</span>
+<div class="detail-loc-val" id="detLoc">—</div>
+</div>
+</div>
+<div class="update-row">
+<input class="field" id="newLocInput" placeholder="Nhập vị trí mới để ghi gạch đầu dòng thứ 2..." style="flex:1;min-width:210px"
+onkeydown="if(event.key==='Enter') updateActiveLocation()">
+<button class="btn3d btn-ok" onclick="updateActiveLocation()">↻ Cập nhật vị trí</button>
+<button class="btn3d btn-gh" onclick="pushActiveLocationToGitHub()">☁️ Lưu vào Excel GitHub</button>
+</div>
+</div>
+<canvas id="cvs" style="display:none"></canvas>
+<div class="table-bar">
+<span id="selInfo">Đã chọn: 0 dòng</span>
+<div class="table-bar-actions">
+<button class="btn-mini" onclick="toggleSelectAll(true)">Chọn hết</button>
+<button class="btn-mini" onclick="toggleSelectAll(false)">Bỏ chọn</button>
+<button class="btn-mini danger" onclick="deleteSelected()">Xoá dòng đã chọn</button>
+</div>
+</div>
+<div class="tbl-wrap">
+<table>
+<thead>
+<tr>
+<th style="width:36px"><input type="checkbox" id="chkAll" onchange="toggleSelectAll(this.checked)"></th>
+<th>STT</th><th>Số hiệu</th><th>Loại tài sản</th><th>Tên tài sản</th><th>Phòng</th>
+<th>Người QL</th><th>Vị trí / Chỗ đặt</th><th>Kết quả</th><th>Nguồn</th><th>Lúc quét</th><th>Số lần quét</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+</div>
+</div>
 <script type="module">
 const SCAN_KEY = "htv_gh_scan_v3";
 const BEEP_KEY = "htv_gh_beep_v1";
 const GH_CFG_KEY = "htv_gh_sync_cfg_v1";
 const DB_NAME = "htv_catalog_shared_db";
 const STORE_NAME = "catalog";
-
 const LINEAR_FORMATS_WASM = ["Code128", "Code39", "Code93", "Codabar", "EAN13", "EAN8", "UPCA", "UPCE", "ITF"];
 const MATRIX_FORMATS_WASM = ["QRCode", "MicroQRCode", "RMQRCode", "DataMatrix", "Aztec", "PDF417"];
 const LINEAR_FORMATS_BD = ["code_128", "code_39", "code_93", "codabar", "ean_13", "ean_8", "upc_a", "upc_e", "itf"];
 const MATRIX_FORMATS_BD = ["qr_code", "data_matrix", "aztec", "pdf417"];
-
 const db = new Map();
 let catalogList = [];
 let scanRows = [];
@@ -371,779 +341,704 @@ let selectedCodes = new Set();
 let activeCodeNorm = "";
 let suggestMatches = [];
 let suggestIdx = -1;
-
 let beepEnabled = localStorage.getItem(BEEP_KEY) !== "0";
 let audioCtx = null;
 let stream = null, scanning = false, busy = false, scanMode = "qr", loopTimer = null, frameCount = 0;
 let detector = null, lastNorm = "", lastTs = 0;
-
 let wasmPrepare = null;
 let wasmReadBarcodes = null;
 let wasmState = "loading";
-
 (async function initWasmReader() {
-  const candidates = [
-    "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/reader/+esm",
-    "https://esm.sh/zxing-wasm@3.1.8/reader"
-  ];
-  for (const url of candidates) {
-    try {
-      const mod = await import(url);
-      if (typeof mod.readBarcodes === "function") {
-        wasmReadBarcodes = mod.readBarcodes;
-        wasmPrepare = mod.prepareZXingModule || null;
-        if (wasmPrepare) {
-          wasmPrepare({
-            overrides: {
-              locateFile: (path, prefix) =>
-                path.endsWith(".wasm")
-                  ? `https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/reader/${path}`
-                  : `${prefix}${path}`
-            }
-          });
-        }
-        wasmState = "ready";
-        return;
-      }
-    } catch (_) {}
-  }
-  wasmState = "fallback";
+const candidates = [
+"https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/reader/+esm",
+"https://esm.sh/zxing-wasm@3.1.8/reader"
+];
+for (const url of candidates) {
+try {
+const mod = await import(url);
+if (typeof mod.readBarcodes === "function") {
+wasmReadBarcodes = mod.readBarcodes;
+wasmPrepare = mod.prepareZXingModule || null;
+if (wasmPrepare) {
+wasmPrepare({
+overrides: {
+locateFile: (path, prefix) =>
+path.endsWith(".wasm")
+? ⁠https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/reader/${path}⁠
+: ⁠${prefix}${path}⁠
+}
+});
+}
+wasmState = "ready";
+return;
+}
+} catch (_) {}
+}
+wasmState = "fallback";
 })();
-
 const norm = v => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
-
+const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&","<":"<",">":">",'"':""","'":"'" }[m]));
 function setStatus(msg, isDup = false) {
-  const el = document.getElementById("status");
-  el.textContent = msg;
-  el.classList.toggle("dup", Boolean(isDup));
+const el = document.getElementById("status");
+el.textContent = msg;
+el.classList.toggle("dup", Boolean(isDup));
 }
-
 function updateStats() {
-  const hits = scanRows.filter(r => r.status === "Đã tìm thấy").length;
-  document.getElementById("statCatalog").textContent = catalogList.length;
-  document.getElementById("statTotal").textContent = scanRows.length;
-  document.getElementById("statHit").textContent = hits;
-  document.getElementById("statMiss").textContent = scanRows.length - hits;
-  document.getElementById("selInfo").textContent = `Đã chọn: ${selectedCodes.size} dòng`;
-  const chkAll = document.getElementById("chkAll");
-  if (chkAll) chkAll.checked = scanRows.length > 0 && selectedCodes.size === scanRows.length;
+const hits = scanRows.filter(r => r.status === "Đã tìm thấy").length;
+document.getElementById("statCatalog").textContent = catalogList.length;
+document.getElementById("statTotal").textContent = scanRows.length;
+document.getElementById("statHit").textContent = hits;
+document.getElementById("statMiss").textContent = scanRows.length - hits;
+document.getElementById("selInfo").textContent = ⁠Đã chọn: ${selectedCodes.size} dòng⁠;
+const chkAll = document.getElementById("chkAll");
+if (chkAll) chkAll.checked = scanRows.length > 0 && selectedCodes.size === scanRows.length;
 }
-
 function updateBeepBtn() { document.getElementById("btnBeep").textContent = beepEnabled ? "🔊 Bíp: BẬT" : "🔇 Bíp: TẮT"; }
 window.toggleBeep = function() {
-  beepEnabled = !beepEnabled;
-  localStorage.setItem(BEEP_KEY, beepEnabled ? "1" : "0");
-  updateBeepBtn();
-  if (beepEnabled) playBeep(true);
+beepEnabled = !beepEnabled;
+localStorage.setItem(BEEP_KEY, beepEnabled ? "1" : "0");
+updateBeepBtn();
+if (beepEnabled) playBeep(true);
 };
 function playBeep(found = true) {
-  if (!beepEnabled) return;
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = found ? 1280 : 480;
-    gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.24, audioCtx.currentTime + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (found ? 0.16 : 0.26));
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + (found ? 0.17 : 0.27));
-  } catch (_) {}
+if (!beepEnabled) return;
+try {
+audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+if (audioCtx.state === "suspended") audioCtx.resume();
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = "sine";
+osc.frequency.value = found ? 1280 : 480;
+gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.24, audioCtx.currentTime + 0.015);
+gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (found ? 0.16 : 0.26));
+osc.connect(gain); gain.connect(audioCtx.destination);
+osc.start(); osc.stop(audioCtx.currentTime + (found ? 0.17 : 0.27));
+} catch (_) {}
 }
 function triggerFlash() {
-  const f = document.getElementById("scanFlash");
-  f.classList.add("on");
-  setTimeout(() => f.classList.remove("on"), 180);
+const f = document.getElementById("scanFlash");
+f.classList.add("on");
+setTimeout(() => f.classList.remove("on"), 180);
 }
-
 /* ====== GITHUB SYNC CONFIG ====== */
 function getDefaultGhConfig() {
-  const host = location.hostname || "";
-  const isGhPages = host.endsWith(".github.io");
-  const owner = isGhPages ? host.replace(".github.io", "") : "";
-  const repo = isGhPages ? host : "";
-  return { owner, repo, branch: "main", token: "" };
+const host = location.hostname || "";
+const isGhPages = host.endsWith(".github.io");
+const owner = isGhPages ? host.replace(".github.io", "") : "";
+const repo = isGhPages ? (location.pathname.split("/").filter(Boolean)[0] || host) : "";
+return { owner, repo, branch: "main", token: "" };
 }
-
 function loadGhConfig() {
-  const def = getDefaultGhConfig();
-  try {
-    const saved = JSON.parse(localStorage.getItem(GH_CFG_KEY) || "{}");
-    return {
-      owner: saved.owner || def.owner,
-      repo: saved.repo || def.repo,
-      branch: saved.branch || def.branch || "main",
-      token: saved.token || ""
-    };
-  } catch (_) {
-    return def;
-  }
+const def = getDefaultGhConfig();
+try {
+const saved = JSON.parse(localStorage.getItem(GH_CFG_KEY) || "{}");
+return {
+owner: saved.owner || def.owner,
+repo: saved.repo || def.repo,
+branch: saved.branch || def.branch || "main",
+token: saved.token || ""
+};
+} catch (_) {
+return def;
 }
-
+}
 function fillGhForm() {
-  const cfg = loadGhConfig();
-  document.getElementById("ghOwner").value = cfg.owner || "";
-  document.getElementById("ghRepo").value = cfg.repo || "";
-  document.getElementById("ghBranch").value = cfg.branch || "main";
-  document.getElementById("ghToken").value = cfg.token || "";
+const cfg = loadGhConfig();
+document.getElementById("ghOwner").value = cfg.owner || "";
+document.getElementById("ghRepo").value = cfg.repo || "";
+document.getElementById("ghBranch").value = cfg.branch || "main";
+document.getElementById("ghToken").value = cfg.token || "";
 }
-
 window.toggleGhPanel = function() {
-  fillGhForm();
-  document.getElementById("ghBox").classList.toggle("open");
+fillGhForm();
+document.getElementById("ghBox").classList.toggle("open");
 };
-
 window.saveGhConfig = function() {
-  const cfg = {
-    owner: document.getElementById("ghOwner").value.trim(),
-    repo: document.getElementById("ghRepo").value.trim(),
-    branch: document.getElementById("ghBranch").value.trim() || "main",
-    token: document.getElementById("ghToken").value.trim()
-  };
-  localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg));
-  document.getElementById("ghBox").classList.remove("open");
-  setStatus(cfg.token ? "Đã lưu cấu hình GitHub Sync (có Token)." : "Đã lưu cấu hình repo (chưa có Token).");
+const cfg = {
+owner: document.getElementById("ghOwner").value.trim(),
+repo: document.getElementById("ghRepo").value.trim(),
+branch: document.getElementById("ghBranch").value.trim() || "main",
+token: document.getElementById("ghToken").value.trim()
 };
-
+localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg));
+document.getElementById("ghBox").classList.remove("open");
+setStatus(cfg.token ? "Đã lưu cấu hình GitHub Sync (có Token)." : "Đã lưu cấu hình repo (chưa có Token).");
+};
 window.clearGhToken = function() {
-  const cfg = loadGhConfig();
-  cfg.token = "";
-  localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg));
-  document.getElementById("ghToken").value = "";
-  setStatus("Đã xoá GitHub Token khỏi máy.");
+const cfg = loadGhConfig();
+cfg.token = "";
+localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg));
+document.getElementById("ghToken").value = "";
+setStatus("Đã xoá GitHub Token khỏi máy.");
 };
-
 function uint8ToBase64(bytes) {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
+let binary = "";
+const chunk = 0x8000;
+for (let i = 0; i < bytes.length; i += chunk) {
+binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
 }
-
+return btoa(binary);
+}
 function base64ToUint8(b64) {
-  const bin = atob(String(b64 || "").replace(/\s+/g, ""));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+const bin = atob(String(b64 || "").replace(/\s+/g, ""));
+const out = new Uint8Array(bin.length);
+for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+return out;
 }
-
 window.downloadRepoFile = async function(fileName) {
-  const safeName = fileName === "ccdc.xlsx" ? "ccdc.xlsx" : "tscd.xlsx";
-  try {
-    setStatus(`Đang tải ${safeName} từ GitHub...`);
-    const res = await fetch(`./${safeName}`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = safeName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus(`Đã tải ${safeName}.`);
-  } catch (err) {
-    setStatus(`Không tải được ${safeName} (${err.message}) — kiểm tra file có tồn tại trên repo.`);
-  }
-};
-
-function findLocationCol(rows, headerMaxRow, fallbackIdx) {
-  const keywords = ["vị trí", "vi tri", "chỗ đặt", "cho dat", "nơi đặt", "noi dat", "địa điểm", "dia diem"];
-  for (let r = 0; r <= Math.min(headerMaxRow, rows.length - 1); r++) {
-    const row = rows[r] || [];
-    for (let c = 0; c < row.length; c++) {
-      const h = String(row[c] || "").trim().toLowerCase();
-      if (h && keywords.some(kw => h.includes(kw))) return c;
-    }
-  }
-  return fallbackIdx;
+const safeName = fileName === "ccdc.xlsx" ? "ccdc.xlsx" : "tscd.xlsx";
+try {
+setStatus(⁠Đang tải ${safeName} từ GitHub...⁠);
+const res = await fetch(⁠./${safeName}⁠, { cache: "no-store" });
+if (!res.ok) throw new Error(⁠HTTP ${res.status}⁠);
+const blob = await res.blob();
+const url = URL.createObjectURL(blob);
+const a = document.createElement("a");
+a.href = url;
+a.download = safeName;
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(() => URL.revokeObjectURL(url), 1000);
+setStatus(⁠Đã tải ${safeName}.⁠);
+} catch (err) {
+setStatus(⁠Không tải được ${safeName} (${err.message}) — kiểm tra file có tồn tại trên repo.⁠);
 }
-
+};
+function findLocationCol(rows, headerMaxRow, fallbackIdx, kind = "") {
+const rowLimit = Math.min(headerMaxRow, rows.length - 1);
+const priorityGroups = kind === "CCDC"
+? [
+["chỗ đặt", "cho dat"],
+["vị trí", "vi tri", "nơi đặt", "noi dat", "địa điểm", "dia diem"]
+]
+: [
+["vị trí", "vi tri", "chỗ đặt", "cho dat", "nơi đặt", "noi dat", "địa điểm", "dia diem"]
+];
+for (const group of priorityGroups) {
+for (let r = 0; r <= rowLimit; r++) {
+const row = rows[r] || [];
+for (let c = 0; c < row.length; c++) {
+const h = String(row[c] || "").trim().toLowerCase().replace(/\s+/g, " ");
+if (h && group.some(kw => h === kw || h.includes(kw))) return c;
+}
+}
+}
+return fallbackIdx;
+}
 function formatSecondBulletLoc(currentLoc, newLoc) {
-  const cleanNew = String(newLoc || "").trim().replace(/^[-•]\s*/, "");
-  if (!cleanNew) return currentLoc;
-  const lines = String(currentLoc || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  return `${lines[0] || "Chưa rõ vị trí"}\n- ${cleanNew}`;
+const cleanNew = String(newLoc || "").trim().replace(/^[-•]\s*/, "");
+if (!cleanNew) return currentLoc;
+const lines = String(currentLoc || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+return ⁠${lines[0] || "Chưa rõ vị trí"}\n- ${cleanNew}⁠;
 }
-
 function renderDetailCard(row, isDuplicate = false) {
-  const card = document.getElementById("detailCard");
-  if (!row) { card.classList.remove("open"); return; }
-  card.classList.add("open");
-  document.getElementById("detCode").textContent = `Mã tài sản: ${row.code}`;
-  const pill = document.getElementById("detDup");
-  pill.textContent = isDuplicate ? `Đã quét · Có trong danh sách (${row.count} lần)` : "Mới thêm vào danh sách";
-  pill.classList.toggle("new", !isDuplicate);
-  document.getElementById("detType").textContent = row.type || "CHƯA RÕ";
-  document.getElementById("detName").textContent = row.name || "Chưa có trong danh mục";
-  document.getElementById("detDept").textContent = row.dept || "—";
-  document.getElementById("detOwner").textContent = row.owner || "—";
-  document.getElementById("detLoc").textContent = row.loc || "—";
+const card = document.getElementById("detailCard");
+if (!row) { card.classList.remove("open"); return; }
+card.classList.add("open");
+document.getElementById("detCode").textContent = ⁠Mã tài sản: ${row.code}⁠;
+const pill = document.getElementById("detDup");
+pill.textContent = isDuplicate ? ⁠Đã quét · Có trong danh sách (${row.count} lần)⁠ : "Mới thêm vào danh sách";
+pill.classList.toggle("new", !isDuplicate);
+document.getElementById("detType").textContent = row.type || "CHƯA RÕ";
+document.getElementById("detName").textContent = row.name || "Chưa có trong danh mục";
+document.getElementById("detDept").textContent = row.dept || "—";
+document.getElementById("detOwner").textContent = row.owner || "—";
+document.getElementById("detLoc").textContent = row.loc || "—";
 }
-
 window.selectActiveRow = function(code) {
-  activeCodeNorm = norm(code);
-  const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
-  if (row) renderDetailCard(row, true);
-  render();
+activeCodeNorm = norm(code);
+const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
+if (row) renderDetailCard(row, true);
+render();
 };
-
 window.updateActiveLocation = function() {
-  if (!activeCodeNorm) return alert("Hãy quét hoặc chọn một tài sản trước.");
-  const input = document.getElementById("newLocInput");
-  const newLoc = input.value.trim();
-  if (!newLoc) return alert("Hãy nhập vị trí mới cần cập nhật.");
-  const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
-  if (!row) return;
-  row.loc = formatSecondBulletLoc(row.loc, newLoc);
-  row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
-  input.value = "";
-  saveScanLocal(); render(); renderDetailCard(row, true);
-  setStatus(`Đã ghi gạch đầu dòng vị trí mới cho ${row.code} (bấm "☁️ Lưu vào Excel GitHub" để đẩy lên kho).`, false);
+if (!activeCodeNorm) return alert("Hãy quét hoặc chọn một tài sản trước.");
+const input = document.getElementById("newLocInput");
+const newLoc = input.value.trim();
+if (!newLoc) return alert("Hãy nhập vị trí mới cần cập nhật.");
+const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
+if (!row) return;
+row.loc = formatSecondBulletLoc(row.loc, newLoc);
+row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+input.value = "";
+saveScanLocal(); render(); renderDetailCard(row, true);
+setStatus(⁠Đã ghi gạch đầu dòng vị trí mới cho ${row.code} (bấm "☁️ Lưu vào Excel GitHub" để đẩy lên kho).⁠, false);
 };
-
 window.pushActiveLocationToGitHub = async function() {
-  if (!activeCodeNorm) return alert("Hãy quét hoặc chọn một tài sản trước.");
-  const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
-  if (!row) return;
-  if (row.type !== "TSCD" && row.type !== "CCDC") {
-    return alert("Mã này chưa rõ loại (TSCD/CCDC) nên chưa xác định được file Excel cần cập nhật.");
-  }
-
-  const input = document.getElementById("newLocInput");
-  const pendingLoc = input.value.trim();
-  if (pendingLoc) {
-    row.loc = formatSecondBulletLoc(row.loc, pendingLoc);
-    row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
-    input.value = "";
-    saveScanLocal(); render(); renderDetailCard(row, true);
-  }
-
-  const cfg = loadGhConfig();
-  if (!cfg.owner || !cfg.repo || !cfg.token) {
-    toggleGhPanel();
-    return alert("Vui lòng nhập đủ Owner, Repo và GitHub Token trong mục ⚙️ GitHub Sync để ghi trực tiếp vào file Excel.");
-  }
-
-  const fileName = row.type === "TSCD" ? "tscd.xlsx" : "ccdc.xlsx";
-  const apiUrl = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${fileName}`;
-  const headers = {
-    "Authorization": `Bearer ${cfg.token}`,
-    "Accept": "application/vnd.github+json"
-  };
-
-  try {
-    setStatus(`Đang đọc ${fileName} từ GitHub API...`);
-    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch)}`, { headers, cache: "no-store" });
-    if (!getRes.ok) throw new Error(`Đọc ${fileName} thất bại (HTTP ${getRes.status})`);
-    const fileMeta = await getRes.json();
-    const rawBytes = base64ToUint8(fileMeta.content);
-
-    const wb = XLSX.read(rawBytes, { type: "array" });
-    const sheetName = row.type === "TSCD"
-      ? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
-      : (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
-    const ws = wb.Sheets[sheetName];
-    const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-
-    let foundRowIdx = -1;
-    let locCol = 0;
-    const targetNorm = norm(row.code);
-
-    if (row.type === "TSCD") {
-      locCol = findLocationCol(data, 8, 12);
-      for (let i = 6; i < data.length; i++) {
-        if (norm(data[i][4]) === targetNorm) { foundRowIdx = i; break; }
-      }
-    } else {
-      locCol = findLocationCol(data, 9, 18);
-      for (let i = 7; i < data.length; i++) {
-        if (norm(data[i][3]) === targetNorm || (data[i][5] && norm(data[i][5]) === targetNorm)) {
-          foundRowIdx = i; break;
-        }
-      }
-    }
-
-    if (foundRowIdx < 0) {
-      throw new Error(`Không tìm thấy mã ${row.code} trong sheet "${sheetName}" của ${fileName}`);
-    }
-
-    const cellRef = XLSX.utils.encode_cell({ r: foundRowIdx, c: locCol });
-    ws[cellRef] = { t: "s", v: row.loc };
-
-    const range = XLSX.utils.decode_range(ws["!ref"] || "A1:A1");
-    if (locCol > range.e.c) range.e.c = locCol;
-    if (foundRowIdx > range.e.r) range.e.r = foundRowIdx;
-    ws["!ref"] = XLSX.utils.encode_range(range);
-
-    const outBytes = new Uint8Array(XLSX.write(wb, { bookType: "xlsx", type: "array" }));
-    const putBody = {
-      message: `Cap nhat vi tri ${row.code} (${row.type})`,
-      content: uint8ToBase64(outBytes),
-      sha: fileMeta.sha,
-      branch: cfg.branch
-    };
-
-    setStatus(`Đang ghi ${fileName} lên GitHub...`);
-    const putRes = await fetch(apiUrl, {
-      method: "PUT",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify(putBody)
-    });
-    if (!putRes.ok) {
-      const errTxt = await putRes.text();
-      throw new Error(`Ghi GitHub thất bại (HTTP ${putRes.status}): ${errTxt.slice(0, 120)}`);
-    }
-
-    const hit = db.get(targetNorm);
-    if (hit) hit.loc = row.loc;
-    const kindItems = catalogList.filter(x => x.type === row.type);
-    saveLocalCache(row.type, kindItems).catch(() => {});
-
-    setStatus(`Đã cập nhật vị trí ${row.code} trực tiếp vào ${fileName} trên GitHub!`, false);
-  } catch (err) {
-    setStatus(`Lỗi đồng bộ GitHub: ${err.message}`, true);
-  }
-};
-
-window.renderSuggestions = function(val) {
-  const box = document.getElementById("suggestBox");
-  const q = String(val || "").trim().toLowerCase();
-  const qNorm = norm(val);
-  if (!q || !catalogList.length) { box.classList.remove("open"); suggestMatches = []; suggestIdx = -1; return; }
-  const scored = [];
-  for (const item of catalogList) {
-    const codeL = item.code.toLowerCase(), codeN = norm(item.code);
-    const nameL = item.name.toLowerCase(), serialL = (item.serial || "").toLowerCase();
-    let score = 0;
-    if (qNorm && codeN.startsWith(qNorm)) score = 100;
-    else if (qNorm && codeN.includes(qNorm)) score = 80;
-    else if (codeL.includes(q) || serialL.includes(q)) score = 70;
-    else if (nameL.includes(q)) score = 50;
-    if (score > 0) scored.push({ item, score });
-  }
-  scored.sort((a, b) => b.score - a.score || a.item.code.localeCompare(b.item.code));
-  suggestMatches = scored.slice(0, 12).map(s => s.item);
-  suggestIdx = suggestMatches.length ? 0 : -1;
-  if (!suggestMatches.length) { box.classList.remove("open"); return; }
-  box.innerHTML = suggestMatches.map((it, i) => `
-    <div class="suggest-item ${i === suggestIdx ? "active" : ""}" onmousedown="pickSuggestion(${i})">
-      <div class="suggest-code">${esc(it.code)} · ${esc(it.type)}</div>
-      <div class="suggest-meta">${esc(it.name || "")} ${it.loc ? "· [" + esc(it.loc) + "]" : ""}</div>
-    </div>`).join("");
-  box.classList.add("open");
-};
-
-window.pickSuggestion = function(idx) {
-  const it = suggestMatches[idx];
-  if (!it) return;
-  document.getElementById("suggestBox").classList.remove("open");
-  window.addScan(it.code, "Nhập tay");
-};
-
-window.handleCodeKey = function(e) {
-  const box = document.getElementById("suggestBox");
-  if (box.classList.contains("open") && suggestMatches.length) {
-    if (e.key === "ArrowDown") { e.preventDefault(); suggestIdx = (suggestIdx + 1) % suggestMatches.length; highlightSuggest(); return; }
-    if (e.key === "ArrowUp") { e.preventDefault(); suggestIdx = (suggestIdx - 1 + suggestMatches.length) % suggestMatches.length; highlightSuggest(); return; }
-    if (e.key === "Tab" && suggestIdx >= 0) { e.preventDefault(); document.getElementById("codeInput").value = suggestMatches[suggestIdx].code; box.classList.remove("open"); return; }
-  }
-  if (e.key === "Enter") { e.preventDefault(); box.classList.remove("open"); window.addScan(document.getElementById("codeInput").value, "Nhập tay"); }
-  else if (e.key === "Escape") { box.classList.remove("open"); }
-};
-
-function highlightSuggest() {
-  const items = document.querySelectorAll("#suggestBox .suggest-item");
-  items.forEach((el, i) => el.classList.toggle("active", i === suggestIdx));
-  if (items[suggestIdx]) items[suggestIdx].scrollIntoView({ block: "nearest" });
+if (!activeCodeNorm) return alert("Hãy quét hoặc chọn một tài sản trước.");
+const row = scanRows.find(r => norm(r.code) === activeCodeNorm);
+if (!row) return;
+if (row.type !== "TSCD" && row.type !== "CCDC") {
+return alert("Mã này chưa rõ loại (TSCD/CCDC) nên chưa xác định được file Excel cần cập nhật.");
 }
-
-document.addEventListener("click", e => {
-  if (!e.target.closest(".search-wrap")) document.getElementById("suggestBox").classList.remove("open");
+const input = document.getElementById("newLocInput");
+const pendingLoc = input.value.trim();
+if (pendingLoc) {
+row.loc = formatSecondBulletLoc(row.loc, pendingLoc);
+row.scannedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+input.value = "";
+saveScanLocal(); render(); renderDetailCard(row, true);
+}
+const cfg = loadGhConfig();
+if (!cfg.owner || !cfg.repo || !cfg.token) {
+toggleGhPanel();
+return alert("Vui lòng nhập đủ Owner, Repo và GitHub Token trong mục ⚙️ GitHub Sync để ghi trực tiếp vào file Excel.");
+}
+const fileName = row.type === "TSCD" ? "tscd.xlsx" : "ccdc.xlsx";
+const apiUrl = ⁠https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${fileName}⁠;
+const headers = {
+"Authorization": ⁠Bearer ${cfg.token}⁠,
+"Accept": "application/vnd.github+json"
+};
+try {
+setStatus(⁠Đang đọc ${fileName} từ GitHub API...⁠);
+const getRes = await fetch(⁠${apiUrl}?ref=${encodeURIComponent(cfg.branch)}⁠, { headers, cache: "no-store" });
+if (!getRes.ok) throw new Error(⁠Đọc ${fileName} thất bại (HTTP ${getRes.status})⁠);
+const fileMeta = await getRes.json();
+const rawBytes = base64ToUint8(fileMeta.content);
+const wb = XLSX.read(rawBytes, { type: "array" });
+const sheetName = row.type === "TSCD"
+? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
+: (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
+const ws = wb.Sheets[sheetName];
+const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+let foundRowIdx = -1;
+let locCol = 0;
+const targetNorm = norm(row.code);
+if (row.type === "TSCD") {
+locCol = findLocationCol(data, 8, 12, "TSCD");
+for (let i = 6; i < data.length; i++) {
+if (norm(data[i][4]) === targetNorm) { foundRowIdx = i; break; }
+}
+} else {
+locCol = findLocationCol(data, 9, 18, "CCDC");
+for (let i = 7; i < data.length; i++) {
+if (norm(data[i][3]) === targetNorm || (data[i][5] && norm(data[i][5]) === targetNorm)) {
+foundRowIdx = i; break;
+}
+}
+}
+if (foundRowIdx < 0) {
+throw new Error(⁠Không tìm thấy mã ${row.code} trong sheet "${sheetName}" của ${fileName}⁠);
+}
+const cellRef = XLSX.utils.encode_cell({ r: foundRowIdx, c: locCol });
+ws[cellRef] = { t: "s", v: row.loc };
+const range = XLSX.utils.decode_range(ws["!ref"] || "A1:A1");
+if (locCol > range.e.c) range.e.c = locCol;
+if (foundRowIdx > range.e.r) range.e.r = foundRowIdx;
+ws["!ref"] = XLSX.utils.encode_range(range);
+const outBytes = new Uint8Array(XLSX.write(wb, { bookType: "xlsx", type: "array" }));
+const putBody = {
+message: ⁠Cap nhat vi tri ${row.code} (${row.type})⁠,
+content: uint8ToBase64(outBytes),
+sha: fileMeta.sha,
+branch: cfg.branch
+};
+setStatus(⁠Đang ghi ${fileName} lên GitHub...⁠);
+const putRes = await fetch(apiUrl, {
+method: "PUT",
+headers: { ...headers, "Content-Type": "application/json" },
+body: JSON.stringify(putBody)
 });
-
+if (!putRes.ok) {
+const errTxt = await putRes.text();
+throw new Error(⁠Ghi GitHub thất bại (HTTP ${putRes.status}): ${errTxt.slice(0, 120)}⁠);
+}
+const hit = db.get(targetNorm);
+if (hit) hit.loc = row.loc;
+const kindItems = catalogList.filter(x => x.type === row.type);
+saveLocalCache(row.type, kindItems).catch(() => {});
+setStatus(⁠Đã cập nhật vị trí ${row.code} trực tiếp vào ${fileName} trên GitHub!⁠, false);
+} catch (err) {
+setStatus(⁠Lỗi đồng bộ GitHub: ${err.message}⁠, true);
+}
+};
+window.renderSuggestions = function(val) {
+const box = document.getElementById("suggestBox");
+const q = String(val || "").trim().toLowerCase();
+const qNorm = norm(val);
+if (!q || !catalogList.length) { box.classList.remove("open"); suggestMatches = []; suggestIdx = -1; return; }
+const scored = [];
+for (const item of catalogList) {
+const codeL = item.code.toLowerCase(), codeN = norm(item.code);
+const nameL = item.name.toLowerCase(), serialL = (item.serial || "").toLowerCase();
+let score = 0;
+if (qNorm && codeN.startsWith(qNorm)) score = 100;
+else if (qNorm && codeN.includes(qNorm)) score = 80;
+else if (codeL.includes(q) || serialL.includes(q)) score = 70;
+else if (nameL.includes(q)) score = 50;
+if (score > 0) scored.push({ item, score });
+}
+scored.sort((a, b) => b.score - a.score || a.item.code.localeCompare(b.item.code));
+suggestMatches = scored.slice(0, 12).map(s => s.item);
+suggestIdx = suggestMatches.length ? 0 : -1;
+if (!suggestMatches.length) { box.classList.remove("open"); return; }
+box.innerHTML = suggestMatches.map((it, i) => ⁠ <div class="suggest-item ${i === suggestIdx ? "active" : ""}" onmousedown="pickSuggestion(${i})"> <div class="suggest-code">${esc(it.code)} · ${esc(it.type)}</div> <div class="suggest-meta">${esc(it.name || "")} ${it.loc ? "· [" + esc(it.loc) + "]" : ""}</div> </div>⁠).join("");
+box.classList.add("open");
+};
+window.pickSuggestion = function(idx) {
+const it = suggestMatches[idx];
+if (!it) return;
+document.getElementById("suggestBox").classList.remove("open");
+window.addScan(it.code, "Nhập tay");
+};
+window.handleCodeKey = function(e) {
+const box = document.getElementById("suggestBox");
+if (box.classList.contains("open") && suggestMatches.length) {
+if (e.key === "ArrowDown") { e.preventDefault(); suggestIdx = (suggestIdx + 1) % suggestMatches.length; highlightSuggest(); return; }
+if (e.key === "ArrowUp") { e.preventDefault(); suggestIdx = (suggestIdx - 1 + suggestMatches.length) % suggestMatches.length; highlightSuggest(); return; }
+if (e.key === "Tab" && suggestIdx >= 0) { e.preventDefault(); document.getElementById("codeInput").value = suggestMatches[suggestIdx].code; box.classList.remove("open"); return; }
+}
+if (e.key === "Enter") { e.preventDefault(); box.classList.remove("open"); window.addScan(document.getElementById("codeInput").value, "Nhập tay"); }
+else if (e.key === "Escape") { box.classList.remove("open"); }
+};
+function highlightSuggest() {
+const items = document.querySelectorAll("#suggestBox .suggest-item");
+items.forEach((el, i) => el.classList.toggle("active", i === suggestIdx));
+if (items[suggestIdx]) items[suggestIdx].scrollIntoView({ block: "nearest" });
+}
+document.addEventListener("click", e => {
+if (!e.target.closest(".search-wrap")) document.getElementById("suggestBox").classList.remove("open");
+});
 function openCatalogDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+return new Promise((resolve, reject) => {
+const req = indexedDB.open(DB_NAME, 1);
+req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
+req.onsuccess = () => resolve(req.result);
+req.onerror = () => reject(req.error);
+});
 }
 async function saveLocalCache(kind, items) {
-  const idb = await openCatalogDb();
-  idb.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(items, kind);
+const idb = await openCatalogDb();
+idb.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(items, kind);
 }
 async function loadLocalCache() {
-  const idb = await openCatalogDb();
-  const store = idb.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
-  for (const kind of ["TSCD", "CCDC"]) {
-    const items = await new Promise(res => {
-      const r = store.get(kind);
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => res(null);
-    });
-    if (Array.isArray(items) && items.length) applyItems(kind, items);
-  }
+const idb = await openCatalogDb();
+const store = idb.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
+for (const kind of ["TSCD", "CCDC"]) {
+const items = await new Promise(res => {
+const r = store.get(kind);
+r.onsuccess = () => res(r.result);
+r.onerror = () => res(null);
+});
+if (Array.isArray(items) && items.length) applyItems(kind, items);
 }
-
+}
 function rebuildCatalogIndex() {
-  db.clear();
-  for (const item of catalogList) {
-    const k = norm(item.code);
-    if (k && !db.has(k)) db.set(k, item);
-    if (item.serial) { const ks = norm(item.serial); if (ks && !db.has(ks)) db.set(ks, item); }
-  }
+db.clear();
+for (const item of catalogList) {
+const k = norm(item.code);
+if (k && !db.has(k)) db.set(k, item);
+if (item.serial) { const ks = norm(item.serial); if (ks && !db.has(ks)) db.set(ks, item); }
 }
-
+}
 function applyItems(kind, items) {
-  catalogList = catalogList.filter(x => x.type !== kind).concat(items);
-  rebuildCatalogIndex(); rematchAll(); updateStats();
+catalogList = catalogList.filter(x => x.type !== kind).concat(items);
+rebuildCatalogIndex(); rematchAll(); updateStats();
 }
-
 function parseExcelBuffer(buf, kind) {
-  const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
-  const sheetName = kind === "TSCD"
-    ? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
-    : (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
-  const data = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
-  const items = [];
-  if (kind === "TSCD") {
-    const locCol = findLocationCol(data, 8, 12);
-    for (let i = 6; i < data.length; i++) {
-      const code = String(data[i][4] || "").trim();
-      if (!code) continue;
-      items.push({ code, serial: "", type: "TSCD", name: String(data[i][5]||"").trim(), dept: String(data[i][10]||"").trim(), owner: String(data[i][11]||"").trim(), loc: String(data[i][locCol]||"").trim() });
-    }
-  } else {
-    const locCol = findLocationCol(data, 9, 18);
-    for (let i = 7; i < data.length; i++) {
-      const code = String(data[i][3] || "").trim(), serial = String(data[i][5] || "").trim();
-      if (!code && !serial) continue;
-      items.push({ code: code || serial, serial, type: "CCDC", name: String(data[i][4]||"").trim() + (serial ? ` (S/N: ${serial})` : ""), dept: String(data[i][16]||"").trim(), owner: String(data[i][17]||"").trim(), loc: String(data[i][locCol]||"").trim() });
-    }
-  }
-  applyItems(kind, items);
-  saveLocalCache(kind, items).catch(() => {});
+const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
+const sheetName = kind === "TSCD"
+? (wb.Sheets["Chinh cho 3 phong"] ? "Chinh cho 3 phong" : wb.SheetNames[0])
+: (wb.Sheets["Main"] ? "Main" : wb.SheetNames[0]);
+const data = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
+const items = [];
+if (kind === "TSCD") {
+const locCol = findLocationCol(data, 8, 12, "TSCD");
+for (let i = 6; i < data.length; i++) {
+const code = String(data[i][4] || "").trim();
+if (!code) continue;
+items.push({ code, serial: "", type: "TSCD", name: String(data[i][5]||"").trim(), dept: String(data[i][10]||"").trim(), owner: String(data[i][11]||"").trim(), loc: String(data[i][locCol]||"").trim() });
 }
-
-function saveScanLocal() { try { localStorage.setItem(SCAN_KEY, JSON.stringify(scanRows)); } catch (_) {} }
+} else {
+const locCol = findLocationCol(data, 9, 18, "CCDC");
+for (let i = 7; i < data.length; i++) {
+const code = String(data[i][3] || "").trim(), serial = String(data[i][5] || "").trim();
+if (!code && !serial) continue;
+items.push({ code: code || serial, serial, type: "CCDC", name: String(data[i][4]||"").trim() + (serial ? ⁠ (S/N: ${serial})⁠ : ""), dept: String(data[i][16]||"").trim(), owner: String(data[i][17]||"").trim(), loc: String(data[i][locCol]||"").trim() });
+}
+}
+applyItems(kind, items);
+saveLocalCache(kind, items).catch(() => {});
+}
+function saveScanLocal() { try { localStorage.setItem(SCAN_KEY, JSON.stringify(scanRows)); } catch () {} }
 function loadScanLocal() {
-  try { const raw = JSON.parse(localStorage.getItem(SCAN_KEY) || "[]"); if (Array.isArray(raw)) scanRows = raw; } catch (_) { scanRows = []; }
-  render(); updateStats();
+try { const raw = JSON.parse(localStorage.getItem(SCAN_KEY) || "[]"); if (Array.isArray(raw)) scanRows = raw; } catch () { scanRows = []; }
+render(); updateStats();
 }
-
 function rematchAll() {
-  scanRows.forEach(r => {
-    const hit = db.get(norm(r.code));
-    if (hit) { r.type = hit.type; r.name = hit.name; r.dept = hit.dept; r.owner = hit.owner; r.status = "Đã tìm thấy"; if (!r.loc && hit.loc) r.loc = hit.loc; }
-  });
-  saveScanLocal(); render();
+scanRows.forEach(r => {
+const hit = db.get(norm(r.code));
+if (hit) { r.type = hit.type; r.name = hit.name; r.dept = hit.dept; r.owner = hit.owner; r.status = "Đã tìm thấy"; if (!r.loc && hit.loc) r.loc = hit.loc; }
+});
+saveScanLocal(); render();
 }
-
 window.addScan = function(raw, source) {
-  const code = String(raw || "").trim();
-  const k = norm(code);
-  const now = Date.now();
-  if (!k || (k === lastNorm && now - lastTs < 1100)) return;
-  lastNorm = k; lastTs = now;
-
-  const hit = db.get(k);
-  const manualLoc = document.getElementById("locInput").value.trim();
-  const baseLoc = manualLoc || (hit && hit.loc ? hit.loc : "Kho TT");
-  const ts = new Date().toISOString().slice(0, 16).replace("T", " ");
-
-  let item = scanRows.find(x => norm(x.code) === k);
-  const isDuplicate = Boolean(item);
-  if (item) {
-    item.count += 1; item.source = source; item.scannedAt = ts;
-    if (manualLoc) item.loc = formatSecondBulletLoc(item.loc, manualLoc);
-    else if (!item.loc && baseLoc) item.loc = baseLoc;
-    if (hit) { item.type = hit.type; item.name = hit.name; item.dept = hit.dept; item.owner = hit.owner; item.status = "Đã tìm thấy"; }
-  } else {
-    item = { code, type: hit ? hit.type : "CHƯA RÕ", name: hit ? hit.name : "", dept: hit ? hit.dept : "", owner: hit ? hit.owner : "", loc: baseLoc, status: hit ? "Đã tìm thấy" : "Không tìm thấy", source, scannedAt: ts, count: 1 };
-    scanRows.push(item);
-  }
-
-  activeCodeNorm = k;
-  document.getElementById("codeInput").value = "";
-  document.getElementById("suggestBox").classList.remove("open");
-  saveScanLocal(); render(); updateStats(); triggerFlash(); playBeep(Boolean(hit));
-  renderDetailCard(item, isDuplicate);
-  if (isDuplicate) setStatus(`Mã ${code} đã quét và có trong danh sách quét (lần thứ ${item.count}) — ${item.name || "Chưa có trong TSCD/CCDC"}.`, true);
-  else setStatus(`${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"} (${item.loc})`, false);
+const code = String(raw || "").trim();
+const k = norm(code);
+const now = Date.now();
+if (!k || (k === lastNorm && now - lastTs < 1100)) return;
+lastNorm = k; lastTs = now;
+const hit = db.get(k);
+const manualLoc = document.getElementById("locInput").value.trim();
+const baseLoc = manualLoc || (hit && hit.loc ? hit.loc : "Kho TT");
+const ts = new Date().toISOString().slice(0, 16).replace("T", " ");
+let item = scanRows.find(x => norm(x.code) === k);
+const isDuplicate = Boolean(item);
+if (item) {
+item.count += 1; item.source = source; item.scannedAt = ts;
+if (manualLoc) item.loc = formatSecondBulletLoc(item.loc, manualLoc);
+else if (!item.loc && baseLoc) item.loc = baseLoc;
+if (hit) { item.type = hit.type; item.name = hit.name; item.dept = hit.dept; item.owner = hit.owner; item.status = "Đã tìm thấy"; }
+} else {
+item = { code, type: hit ? hit.type : "CHƯA RÕ", name: hit ? hit.name : "", dept: hit ? hit.dept : "", owner: hit ? hit.owner : "", loc: baseLoc, status: hit ? "Đã tìm thấy" : "Không tìm thấy", source, scannedAt: ts, count: 1 };
+scanRows.push(item);
+}
+activeCodeNorm = k;
+document.getElementById("codeInput").value = "";
+document.getElementById("suggestBox").classList.remove("open");
+saveScanLocal(); render(); updateStats(); triggerFlash(); playBeep(Boolean(hit));
+renderDetailCard(item, isDuplicate);
+if (isDuplicate) setStatus(⁠Mã ${code} đã quét và có trong danh sách quét (lần thứ ${item.count}) — ${item.name || "Chưa có trong TSCD/CCDC"}.⁠, true);
+else setStatus(⁠${item.status}: ${code} — ${item.name || "Chưa có trong TSCD/CCDC"} (${item.loc})⁠, false);
 };
-
 window.toggleRowSelect = function(code, checked) {
-  const k = norm(code);
-  if (checked) selectedCodes.add(k); else selectedCodes.delete(k);
-  render(); updateStats();
+const k = norm(code);
+if (checked) selectedCodes.add(k); else selectedCodes.delete(k);
+render(); updateStats();
 };
 window.toggleSelectAll = function(checked) {
-  selectedCodes.clear();
-  if (checked) scanRows.forEach(r => selectedCodes.add(norm(r.code)));
-  render(); updateStats();
+selectedCodes.clear();
+if (checked) scanRows.forEach(r => selectedCodes.add(norm(r.code)));
+render(); updateStats();
 };
 window.deleteSelected = function() {
-  if (!selectedCodes.size) return alert("Hãy tick chọn ít nhất 1 dòng cần xoá.");
-  if (!confirm(`Xoá ${selectedCodes.size} dòng đã chọn khỏi danh sách quét?`)) return;
-  scanRows = scanRows.filter(r => !selectedCodes.has(norm(r.code)));
-  if (activeCodeNorm && !scanRows.some(r => norm(r.code) === activeCodeNorm)) { activeCodeNorm = ""; renderDetailCard(null); }
-  selectedCodes.clear(); saveScanLocal(); render(); updateStats(); setStatus("Đã xoá các dòng đã chọn.");
+if (!selectedCodes.size) return alert("Hãy tick chọn ít nhất 1 dòng cần xoá.");
+if (!confirm(⁠Xoá ${selectedCodes.size} dòng đã chọn khỏi danh sách quét?⁠)) return;
+scanRows = scanRows.filter(r => !selectedCodes.has(norm(r.code)));
+if (activeCodeNorm && !scanRows.some(r => norm(r.code) === activeCodeNorm)) { activeCodeNorm = ""; renderDetailCard(null); }
+selectedCodes.clear(); saveScanLocal(); render(); updateStats(); setStatus("Đã xoá các dòng đã chọn.");
 };
-
 function render() {
-  const tbody = document.getElementById("tbody");
-  if (!scanRows.length) { tbody.innerHTML = `<tr class="empty-row"><td colspan="12">Chưa có thiết bị nào được quét.</td></tr>`; return; }
-  tbody.innerHTML = scanRows.map((r, i) => {
-    const k = norm(r.code);
-    const isSel = selectedCodes.has(k), isAct = k === activeCodeNorm;
-    return `<tr class="${isSel ? "selected" : ""} ${isAct ? "active-row" : ""}" onclick="selectActiveRow('${esc(r.code)}')">
-      <td onclick="event.stopPropagation()"><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${esc(r.code)}', this.checked)"></td>
-      <td>${i+1}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.type)}</td><td>${esc(r.name)}</td>
-      <td>${esc(r.dept)}</td><td>${esc(r.owner)}</td><td class="loc-cell">${esc(r.loc)}</td>
-      <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${esc(r.status)}</td>
-      <td>${esc(r.source)}</td><td>${esc(r.scannedAt)}</td><td>${r.count}</td></tr>`;
-  }).join("");
+const tbody = document.getElementById("tbody");
+if (!scanRows.length) { tbody.innerHTML = ⁠<tr class="empty-row"><td colspan="12">Chưa có thiết bị nào được quét.</td></tr>⁠; return; }
+tbody.innerHTML = scanRows.map((r, i) => {
+const k = norm(r.code);
+const isSel = selectedCodes.has(k), isAct = k === activeCodeNorm;
+return ⁠<tr class="${isSel ? "selected" : ""} ${isAct ? "active-row" : ""}" onclick="selectActiveRow('${esc(r.code)}')"> <td onclick="event.stopPropagation()"><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRowSelect('${esc(r.code)}', this.checked)"></td> <td>${i+1}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.type)}</td><td>${esc(r.name)}</td> <td>${esc(r.dept)}</td><td>${esc(r.owner)}</td><td class="loc-cell">${esc(r.loc)}</td> <td class="${r.status === "Đã tìm thấy" ? "hit" : "miss"}">${esc(r.status)}</td> <td>${esc(r.source)}</td><td>${esc(r.scannedAt)}</td><td>${r.count}</td></tr>⁠;
+}).join("");
 }
-
 window.clearScan = function() {
-  if (!confirm("Xoá toàn bộ danh sách quét trên máy?")) return;
-  scanRows = []; selectedCodes.clear(); activeCodeNorm = ""; renderDetailCard(null);
-  saveScanLocal(); render(); updateStats(); setStatus("Đã xoá danh sách quét.");
+if (!confirm("Xoá toàn bộ danh sách quét trên máy?")) return;
+scanRows = []; selectedCodes.clear(); activeCodeNorm = ""; renderDetailCard(null);
+saveScanLocal(); render(); updateStats(); setStatus("Đã xoá danh sách quét.");
 };
-
 async function applyCameraFocus(track) {
-  if (!track || !track.getCapabilities) return;
-  try {
-    const caps = track.getCapabilities();
-    const adv = {};
-    if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) adv.focusMode = "continuous";
-    if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] });
-  } catch (_) {}
+if (!track || !track.getCapabilities) return;
+try {
+const caps = track.getCapabilities();
+const adv = {};
+if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) adv.focusMode = "continuous";
+if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] });
+} catch (_) {}
 }
-
 async function decodeImageDataFast(imageData, mode) {
-  if (detector) {
-    try {
-      const hits = await detector.detect(imageData);
-      if (hits && hits.length && hits[0].rawValue) return hits[0].rawValue.trim();
-    } catch (_) {}
-  }
-
-  if (wasmReadBarcodes) {
-    const formatLists = mode === "qr"
-      ? [MATRIX_FORMATS_WASM, ["AllMatrix"]]
-      : [LINEAR_FORMATS_WASM, ["AllLinear"]];
-    for (const formats of formatLists) {
-      try {
-        const res = await wasmReadBarcodes(imageData, {
-          formats,
-          tryHarder: true,
-          tryRotate: true,
-          tryDownscale: true,
-          tryInvert: false,
-          maxNumberOfSymbols: 1
-        });
-        if (res && res.length && res[0].text) return res[0].text.trim();
-      } catch (_) {}
-    }
-  }
-
-  if (mode === "qr" && window.jsQR) {
-    const qr = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
-    if (qr && qr.data) return qr.data.trim();
-  }
-  return "";
+if (detector) {
+try {
+const hits = await detector.detect(imageData);
+if (hits && hits.length && hits[0].rawValue) return hits[0].rawValue.trim();
+} catch (_) {}
 }
-
+if (wasmReadBarcodes) {
+const formatLists = mode === "qr"
+? [MATRIX_FORMATS_WASM, ["AllMatrix"]]
+: [LINEAR_FORMATS_WASM, ["AllLinear"]];
+for (const formats of formatLists) {
+try {
+const res = await wasmReadBarcodes(imageData, {
+formats,
+tryHarder: true,
+tryRotate: true,
+tryDownscale: true,
+tryInvert: false,
+maxNumberOfSymbols: 1
+});
+if (res && res.length && res[0].text) return res[0].text.trim();
+} catch (_) {}
+}
+}
+if (mode === "qr" && window.jsQR) {
+const qr = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
+if (qr && qr.data) return qr.data.trim();
+}
+return "";
+}
 window.toggleCam = async function(mode) {
-  if (scanning && scanMode === mode) return stopCam();
-  if (scanning) stopCam();
-  scanMode = mode; frameCount = 0; busy = false;
-
-  if (beepEnabled && !audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
-  const video = document.getElementById("video"), camBox = document.getElementById("camBox"), frame = document.getElementById("scanFrame");
-  const btnQr = document.getElementById("btnQr"), btnBar = document.getElementById("btnBar");
-
-  camBox.classList.toggle("bar-mode", mode === "barcode");
-  frame.classList.toggle("bar", mode === "barcode");
-  camBox.style.display = "block";
-  camBox.scrollIntoView({ behavior: "smooth", block: "start" });
-
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false
-    });
-    video.srcObject = stream;
-    await video.play();
-    await applyCameraFocus(stream.getVideoTracks()[0]);
-    scanning = true;
-
-    if ("BarcodeDetector" in window) {
-      try {
-        detector = new BarcodeDetector({
-          formats: mode === "qr" ? MATRIX_FORMATS_BD : LINEAR_FORMATS_BD
-        });
-      } catch (_) { detector = null; }
-    } else detector = null;
-
-    const engineLabel = detector ? "BarcodeDetector" : (wasmState === "ready" ? "ZXing-WASM" : "jsQR");
-    if (mode === "barcode") {
-      btnBar.classList.add("on"); btnBar.textContent = "⏹️ Tắt Barcode";
-      setStatus(`Đang quét Barcode (${engineLabel}, WASM: ${wasmState}) — giữ dải ngang vào khung...`);
-      loopTimer = setTimeout(scanLoop, 90);
-    } else {
-      btnQr.classList.add("on"); btnQr.textContent = "⏹️ Tắt QR";
-      setStatus(`Đang quét QR/2D (${engineLabel}, WASM: ${wasmState})...`);
-      loopTimer = setTimeout(scanLoop, 90);
-    }
-  } catch (e) {
-    stopCam();
-    setStatus(`Camera lỗi (${e.name}) — dùng Chụp ảnh mã hoặc Nhập tay.`);
-  }
+if (scanning && scanMode === mode) return stopCam();
+if (scanning) stopCam();
+scanMode = mode; frameCount = 0; busy = false;
+if (beepEnabled && !audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
+const video = document.getElementById("video"), camBox = document.getElementById("camBox"), frame = document.getElementById("scanFrame");
+const btnQr = document.getElementById("btnQr"), btnBar = document.getElementById("btnBar");
+camBox.classList.toggle("bar-mode", mode === "barcode");
+frame.classList.toggle("bar", mode === "barcode");
+camBox.style.display = "block";
+camBox.scrollIntoView({ behavior: "smooth", block: "start" });
+try {
+stream = await navigator.mediaDevices.getUserMedia({
+video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+audio: false
+});
+video.srcObject = stream;
+await video.play();
+await applyCameraFocus(stream.getVideoTracks()[0]);
+scanning = true;
+if ("BarcodeDetector" in window) {
+try {
+detector = new BarcodeDetector({
+formats: mode === "qr" ? MATRIX_FORMATS_BD : LINEAR_FORMATS_BD
+});
+} catch (_) { detector = null; }
+} else detector = null;
+const engineLabel = detector ? "BarcodeDetector" : (wasmState === "ready" ? "ZXing-WASM" : "jsQR");
+if (mode === "barcode") {
+btnBar.classList.add("on"); btnBar.textContent = "⏹️ Tắt Barcode";
+setStatus(⁠Đang quét Barcode (${engineLabel}, WASM: ${wasmState}) — giữ dải ngang vào khung...⁠);
+loopTimer = setTimeout(scanLoop, 90);
+} else {
+btnQr.classList.add("on"); btnQr.textContent = "⏹️ Tắt QR";
+setStatus(⁠Đang quét QR/2D (${engineLabel}, WASM: ${wasmState})...⁠);
+loopTimer = setTimeout(scanLoop, 90);
+}
+} catch (e) {
+stopCam();
+setStatus(⁠Camera lỗi (${e.name}) — dùng Chụp ảnh mã hoặc Nhập tay.⁠);
+}
 };
-
 async function scanLoop() {
-  if (!scanning || !stream) return;
-  if (!busy) {
-    const video = document.getElementById("video"), cvs = document.getElementById("cvs");
-    if (video.readyState >= 2 && video.videoWidth > 0) {
-      busy = true;
-      frameCount++;
-      try {
-        const vw = video.videoWidth, vh = video.videoHeight;
-        const ctx = cvs.getContext("2d", { willReadFrequently: true });
-        ctx.imageSmoothingEnabled = false;
-        let found = "";
-
-        if (scanMode === "barcode") {
-          const bands = [0.5, 0.25, 0.75];
-          const cy = bands[frameCount % bands.length];
-          const sw = Math.round(vw * 0.96);
-          const sh = Math.round(vh * 0.34);
-          const sx = Math.round((vw - sw) / 2);
-          const sy = Math.max(0, Math.min(vh - sh, Math.round(vh * cy - sh / 2)));
-          const tw = Math.min(sw, 1280);
-          const th = Math.max(180, Math.min(sh, 420));
-          cvs.width = tw; cvs.height = th;
-          ctx.drawImage(video, sx, sy, sw, sh, 0, 0, tw, th);
-          found = await decodeImageDataFast(ctx.getImageData(0, 0, tw, th), "barcode");
-
-          if (!found && frameCount % 4 === 0) {
-            const fw = Math.min(vw, 1280), fh = Math.round(vh * (fw / vw));
-            cvs.width = fw; cvs.height = fh;
-            ctx.drawImage(video, 0, 0, fw, fh);
-            found = await decodeImageDataFast(ctx.getImageData(0, 0, fw, fh), "barcode");
-          }
-        } else {
-          const side = Math.round(Math.min(vw, vh) * 0.75);
-          const sx = Math.round((vw - side) / 2), sy = Math.round((vh - side) / 2);
-          cvs.width = 720; cvs.height = 720;
-          ctx.drawImage(video, sx, sy, side, side, 0, 0, 720, 720);
-          found = await decodeImageDataFast(ctx.getImageData(0, 0, 720, 720), "qr");
-        }
-
-        if (found) {
-          window.addScan(found, scanMode === "qr" ? "QR Camera" : "Barcode");
-          stopCam();
-          return;
-        }
-        if (frameCount % 12 === 0) {
-          setStatus(`Đang dò ${scanMode === "qr" ? "QR/2D" : "Barcode"} (WASM: ${wasmState}, khung #${frameCount}) — đưa sát tem hoặc bấm Chụp ảnh mã.`);
-        }
-      } finally {
-        busy = false;
-      }
-    }
-  }
-  loopTimer = setTimeout(scanLoop, 100);
+if (!scanning || !stream) return;
+if (!busy) {
+const video = document.getElementById("video"), cvs = document.getElementById("cvs");
+if (video.readyState >= 2 && video.videoWidth > 0) {
+busy = true;
+frameCount++;
+try {
+const vw = video.videoWidth, vh = video.videoHeight;
+const ctx = cvs.getContext("2d", { willReadFrequently: true });
+ctx.imageSmoothingEnabled = false;
+let found = "";
+if (scanMode === "barcode") {
+const bands = [0.5, 0.25, 0.75];
+const cy = bands[frameCount % bands.length];
+const sw = Math.round(vw * 0.96);
+const sh = Math.round(vh * 0.34);
+const sx = Math.round((vw - sw) / 2);
+const sy = Math.max(0, Math.min(vh - sh, Math.round(vh * cy - sh / 2)));
+const tw = Math.min(sw, 1280);
+const th = Math.max(180, Math.min(sh, 420));
+cvs.width = tw; cvs.height = th;
+ctx.drawImage(video, sx, sy, sw, sh, 0, 0, tw, th);
+found = await decodeImageDataFast(ctx.getImageData(0, 0, tw, th), "barcode");
+if (!found && frameCount % 4 === 0) {
+const fw = Math.min(vw, 1280), fh = Math.round(vh * (fw / vw));
+cvs.width = fw; cvs.height = fh;
+ctx.drawImage(video, 0, 0, fw, fh);
+found = await decodeImageDataFast(ctx.getImageData(0, 0, fw, fh), "barcode");
 }
-
+} else {
+const side = Math.round(Math.min(vw, vh) * 0.75);
+const sx = Math.round((vw - side) / 2), sy = Math.round((vh - side) / 2);
+cvs.width = 720; cvs.height = 720;
+ctx.drawImage(video, sx, sy, side, side, 0, 0, 720, 720);
+found = await decodeImageDataFast(ctx.getImageData(0, 0, 720, 720), "qr");
+}
+if (found) {
+window.addScan(found, scanMode === "qr" ? "QR Camera" : "Barcode");
+stopCam();
+return;
+}
+if (frameCount % 12 === 0) {
+setStatus(⁠Đang dò ${scanMode === "qr" ? "QR/2D" : "Barcode"} (WASM: ${wasmState}, khung #${frameCount}) — đưa sát tem hoặc bấm Chụp ảnh mã.⁠);
+}
+} finally {
+busy = false;
+}
+}
+}
+loopTimer = setTimeout(scanLoop, 100);
+}
 function stopCam() {
-  scanning = false; busy = false;
-  if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  const video = document.getElementById("video"); video.srcObject = null;
-  document.getElementById("camBox").style.display = "none";
-  const btnQr = document.getElementById("btnQr"), btnBar = document.getElementById("btnBar");
-  btnQr.classList.remove("on"); btnQr.textContent = "▦ Quét QR";
-  btnBar.classList.remove("on"); btnBar.textContent = "▮▯ Quét Barcode";
+scanning = false; busy = false;
+if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
+if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+const video = document.getElementById("video"); video.srcObject = null;
+document.getElementById("camBox").style.display = "none";
+const btnQr = document.getElementById("btnQr"), btnBar = document.getElementById("btnBar");
+btnQr.classList.remove("on"); btnQr.textContent = "▦ Quét QR";
+btnBar.classList.remove("on"); btnBar.textContent = "▮▯ Quét Barcode";
 }
-
 window.decodeImg = function(input) {
-  const file = input.files && input.files[0]; if (!file) return;
-  const url = URL.createObjectURL(file); const img = new Image();
-  img.onload = async () => {
-    const cvs = document.getElementById("cvs");
-    const ctx = cvs.getContext("2d", { willReadFrequently: true });
-    let found = "";
-
-    const crops = [
-      [0, 0, img.width, img.height],
-      [img.width * 0.15, img.height * 0.15, img.width * 0.7, img.height * 0.22],
-      [img.width * 0.1, img.height * 0.34, img.width * 0.65, img.height * 0.22],
-      [img.width * 0.1, img.height * 0.48, img.width * 0.65, img.height * 0.22],
-      [img.width * 0.15, img.height * 0.78, img.width * 0.75, img.height * 0.2],
-      [0, 0, img.width * 0.55, img.height]
-    ];
-
-    for (const [sx, sy, sw, sh] of crops) {
-      const rx = Math.max(0, Math.round(sx)), ry = Math.max(0, Math.round(sy));
-      const rw = Math.max(1, Math.min(img.width - rx, Math.round(sw)));
-      const rh = Math.max(1, Math.min(img.height - ry, Math.round(sh)));
-      const scale = Math.min(1.5, 1800 / Math.max(rw, rh));
-      const tw = Math.max(1, Math.round(rw * scale));
-      const th = Math.max(1, Math.round(rh * scale));
-      cvs.width = tw; cvs.height = th;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, rx, ry, rw, rh, 0, 0, tw, th);
-      const data = ctx.getImageData(0, 0, tw, th);
-      found = await decodeImageDataFast(data, "barcode") || await decodeImageDataFast(data, "qr");
-      if (found) break;
-    }
-
-    URL.revokeObjectURL(url); input.value = "";
-    if (found) window.addScan(found, "Ảnh chụp");
-    else setStatus(`Không đọc được mã từ ảnh (WASM: ${wasmState}) — hãy crop sát tem rồi thử lại.`);
-  };
-  img.src = url;
-};
-
-window.exportXlsx = function() {
-  const headers = ["STT","Số hiệu","Loại tài sản","Tên tài sản","Phòng","Người QL","Vị trí / Chỗ đặt","Kết quả","Nguồn","Lúc quét","Số lần quét"];
-  const body = scanRows.map((r, i) => [i+1, r.code, r.type, r.name, r.dept, r.owner, r.loc, r.status, r.source, r.scannedAt, r.count]);
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([headers, ...body]);
-  XLSX.utils.book_append_sheet(wb, ws, "Đã kiểm kê");
-  const d = new Date().toISOString().slice(0,10).replace(/-/g,"");
-  const loc = (document.getElementById("locInput").value.trim() || "KHO").replace(/[\\/:*?"<>|]/g,"");
-  XLSX.writeFile(wb, `scan-${loc}-${d}.xlsx`);
-};
-
-async function initSharedCatalog() {
-  try { await loadLocalCache(); } catch (_) {}
-  let loadedRepo = 0;
-  for (const [kind, jsonName, xlsxName] of [["TSCD","tscd_cache.json","tscd.xlsx"],["CCDC","ccdc_cache.json","ccdc.xlsx"]]) {
-    try {
-      const rJson = await fetch(`./${jsonName}`, { cache: "no-store" });
-      if (rJson.ok) { const arr = await rJson.json(); if (Array.isArray(arr) && arr.length) { applyItems(kind, arr); loadedRepo++; continue; } }
-      const rXlsx = await fetch(`./${xlsxName}`, { cache: "no-store" });
-      if (rXlsx.ok) { parseExcelBuffer(await rXlsx.arrayBuffer(), kind); loadedRepo++; }
-    } catch (_) {}
-  }
-  updateStats();
-  document.getElementById("repoBadge").textContent = loadedRepo ? "Đã đồng bộ GitHub" : (catalogList.length ? "Đang dùng cache máy" : "Chưa có dữ liệu");
-  setStatus(catalogList.length ? `Sẵn sàng — kho đối chiếu: ${catalogList.length} mục.` : "Không tìm thấy tscd.xlsx / ccdc.xlsx trên repo.");
+const file = input.files && input.files[0]; if (!file) return;
+const url = URL.createObjectURL(file); const img = new Image();
+img.onload = async () => {
+const cvs = document.getElementById("cvs");
+const ctx = cvs.getContext("2d", { willReadFrequently: true });
+let found = "";
+const crops = [
+[0, 0, img.width, img.height],
+[img.width * 0.15, img.height * 0.15, img.width * 0.7, img.height * 0.22],
+[img.width * 0.1, img.height * 0.34, img.width * 0.65, img.height * 0.22],
+[img.width * 0.1, img.height * 0.48, img.width * 0.65, img.height * 0.22],
+[img.width * 0.15, img.height * 0.78, img.width * 0.75, img.height * 0.2],
+[0, 0, img.width * 0.55, img.height]
+];
+for (const [sx, sy, sw, sh] of crops) {
+const rx = Math.max(0, Math.round(sx)), ry = Math.max(0, Math.round(sy));
+const rw = Math.max(1, Math.min(img.width - rx, Math.round(sw)));
+const rh = Math.max(1, Math.min(img.height - ry, Math.round(sh)));
+const scale = Math.min(1.5, 1800 / Math.max(rw, rh));
+const tw = Math.max(1, Math.round(rw * scale));
+const th = Math.max(1, Math.round(rh * scale));
+cvs.width = tw; cvs.height = th;
+ctx.imageSmoothingEnabled = false;
+ctx.drawImage(img, rx, ry, rw, rh, 0, 0, tw, th);
+const data = ctx.getImageData(0, 0, tw, th);
+found = await decodeImageDataFast(data, "barcode") || await decodeImageDataFast(data, "qr");
+if (found) break;
 }
-
+URL.revokeObjectURL(url); input.value = "";
+if (found) window.addScan(found, "Ảnh chụp");
+else setStatus(⁠Không đọc được mã từ ảnh (WASM: ${wasmState}) — hãy crop sát tem rồi thử lại.⁠);
+};
+img.src = url;
+};
+window.exportXlsx = function() {
+const headers = ["STT","Số hiệu","Loại tài sản","Tên tài sản","Phòng","Người QL","Vị trí / Chỗ đặt","Kết quả","Nguồn","Lúc quét","Số lần quét"];
+const body = scanRows.map((r, i) => [i+1, r.code, r.type, r.name, r.dept, r.owner, r.loc, r.status, r.source, r.scannedAt, r.count]);
+const wb = XLSX.utils.book_new();
+const ws = XLSX.utils.aoa_to_sheet([headers, ...body]);
+XLSX.utils.book_append_sheet(wb, ws, "Đã kiểm kê");
+const d = new Date().toISOString().slice(0,10).replace(/-/g,"");
+const loc = (document.getElementById("locInput").value.trim() || "KHO").replace(/[\/:*?"<>|]/g,"");
+XLSX.writeFile(wb, ⁠scan-${loc}-${d}.xlsx⁠);
+};
+async function initSharedCatalog() {
+try { await loadLocalCache(); } catch () {}
+let loadedRepo = 0;
+for (const [kind, jsonName, xlsxName] of [["TSCD","tscd_cache.json","tscd.xlsx"],["CCDC","ccdc_cache.json","ccdc.xlsx"]]) {
+try {
+const rXlsx = await fetch(⁠./${xlsxName}⁠, { cache: "no-store" });
+if (rXlsx.ok) { parseExcelBuffer(await rXlsx.arrayBuffer(), kind); loadedRepo++; continue; }
+const rJson = await fetch(⁠./${jsonName}⁠, { cache: "no-store" });
+if (rJson.ok) { const arr = await rJson.json(); if (Array.isArray(arr) && arr.length) { applyItems(kind, arr); loadedRepo++; } }
+} catch () {}
+}
+updateStats();
+document.getElementById("repoBadge").textContent = loadedRepo ? "Đã đồng bộ GitHub" : (catalogList.length ? "Đang dùng cache máy" : "Chưa có dữ liệu");
+setStatus(catalogList.length ? ⁠Sẵn sàng — kho đối chiếu: ${catalogList.length} mục.⁠ : "Không tìm thấy tscd.xlsx / ccdc.xlsx trên repo.");
+}
 updateBeepBtn();
 loadScanLocal();
 initSharedCatalog();
